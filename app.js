@@ -1,0 +1,1 @@
+let rounds=[];function addRound(){const n=document.getElementById("roundName").value;if(!n)return;rounds.push(n);render();}function render(){let h="<table><tr><th>Rondes</th></tr>";rounds.forEach(r=>h+="<tr><td>"+r+"</td></tr>");h+="</table>";document.getElementById("app").innerHTML=h;}render();
