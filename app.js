@@ -185,11 +185,6 @@ renderRanking();
 
 function renderRanking(){
 
-    ranking.sort(
-(a,b)=>b.score-a.score
-);
-
-
 let ranking=[];
 
 for(let t=0;t<TEAMS;t++){
@@ -208,6 +203,17 @@ total(t)
 ranking.sort(
 (a,b)=>b.score-a.score
 );
+
+if(
+ranking.length > 0 &&
+ranking[0].name !== previousLeader
+){
+    previousLeader =
+    ranking[0].name;
+
+    fanfareSound.play();
+}
+
 
 let html="";
 
