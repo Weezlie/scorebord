@@ -1,3 +1,21 @@
 const scoreSound = new Audio("sounds/score.mp3");
 const failSound = new Audio("sounds/fail.mp3");
 const fanfareSound = new Audio("sounds/fanfare.mp3");
+
+function playScore() {
+  scoreSound.currentTime = 0;
+  scoreSound.play();
+}
+
+function playFail() {
+  failSound.currentTime = 0;
+  failSound.play();
+}
+
+function playFanfare() {
+  fanfareSound.currentTime = 0;
+  fanfareSound.play();
+}
+scoreButton.addEventListener("click", playScore);
+failButton.addEventListener("click", playFail);
+fanfareButton.addEventListener("click", playFanfare);
