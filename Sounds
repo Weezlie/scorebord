@@ -1,4 +1,0 @@
-const TEAMS = 5;
-const scoreSound = new Audio("sounds/score.mp3");
-const failSound = new Audio("sounds/fail.mp3");
-const fanfareSound = new Audio("sounds/fanfare.mp3");
