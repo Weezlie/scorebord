@@ -1,59 +1,61 @@
-const TEAMS = 5;
+function render(){
 
-const scoreSound = new Audio("sounds/score.mp3");
-const failSound = new Audio("sounds/fail.mp3");
-const fanfareSound = new Audio("sounds/fanfare.mp3");
+    let html = "<table>";
 
-let previousLeader = "";
+    html += "<tr><th>Team</th>";
 
-let rounds =
-JSON.parse(
-localStorage.getItem("quizRounds")
-) || [];
-
-function save() {
-    localStorage.setItem(
-        "quizRounds",
-        JSON.stringify(rounds)
-    );
-}
-
-function addRound() {
-
-    const name =
-    document.getElementById(
-        "roundName"
-    ).value.trim();
-
-    if (!name) return;
-
-    rounds.push({
-        name: name,
-        scores: [0,0,0,0,0]
+    rounds.forEach(r => {
+        html += `<th>${r.name}</th>`;
     });
 
+    html += "<th>Totaal</th></tr>";
+
+    for(let t=0; t<TEAMS; t++){
+
+        const teamName =
+        document.getElementById("team"+t)?.value
+        || ("Team " + (t+1));
+
+        html += `<tr><td>${teamName}</td>`;
+
+        rounds.forEach((r,i)=>{
+
+            html += `
+            <td>
+
+            <input
+            type="number"
+            value="${r.scores[t]}"
+            onchange="setScore(${i},${t},this.value)"
+            style="width:60px;">
+
+            <br><br>
+
+            <button onclick="adjust(${i},${t},1)">+1</button>
+
+            <button onclick="adjust(${i},${t},5)">+5</button>
+
+            <button onclick="adjust(${i},${t},-1)">-1</button>
+
+            </td>`;
+        });
+
+        html += `
+        <td class="total">
+        ${total(t)}
+        </td>
+        </tr>`;
+    }
+
+    html += "</table>";
+
     document.getElementById(
-        "roundName"
-    ).value = "";
+        "scoreboard"
+    ).innerHTML = html;
 
-    save();
-    render();
-}
-
-function setScore(
-    roundIndex,
-    teamIndex,
-    value
-) {
-
-    rounds[roundIndex]
-    .scores[teamIndex]
-    =
-    parseInt(value) || 0;
-
-    save();
     renderRanking();
 }
+
 
 function adjust(
     roundIndex,
