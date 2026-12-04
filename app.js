@@ -1,4 +1,7 @@
 const TEAMS = 5;
+const scoreSound = new Audio("sounds/score.mp3");
+const failSound = new Audio("sounds/fail.mp3");
+const fanfareSound = new Audio("sounds/fanfare.mp3");
 
 let rounds =
 JSON.parse(
@@ -52,6 +55,24 @@ roundIndex,
 teamIndex,
 change
 ){
+
+rondes[roundIndex]
+.scores[teamIndex]
++=change;
+
+if(change > 0){
+    scoreSound.play();
+}
+
+if(change < 0){
+    failSound.play();
+}
+
+save();
+render();
+
+}
+
 
 rounds[roundIndex]
 .scores[teamIndex]
