@@ -1,12 +1,16 @@
 const TEAMS = 5;
+
 const scoreSound = new Audio("sounds/score.mp3");
 const failSound = new Audio("sounds/fail.mp3");
 const fanfareSound = new Audio("sounds/fanfare.mp3");
+
+let previousLeader = "";
 
 let rounds =
 JSON.parse(
 localStorage.getItem("quizRounds")
 ) || [];
+
 
 function save(){
 localStorage.setItem(
@@ -180,6 +184,11 @@ renderRanking();
 }
 
 function renderRanking(){
+
+    ranking.sort(
+(a,b)=>b.score-a.score
+);
+
 
 let ranking=[];
 
