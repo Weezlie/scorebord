@@ -11,304 +11,234 @@ JSON.parse(
 localStorage.getItem("quizRounds")
 ) || [];
 
-
-function save(){
-localStorage.setItem(
-"quizRounds",
-JSON.stringify(rounds)
-);
+function save() {
+    localStorage.setItem(
+        "quizRounds",
+        JSON.stringify(rounds)
+    );
 }
 
-function addRound(){
+function addRound() {
 
-const name =
-document.getElementById("roundName")
-.value.trim();
+    const name =
+    document.getElementById(
+        "roundName"
+    ).value.trim();
 
-if(!name) return;
+    if (!name) return;
 
-rounds.push({
-name:name,
-scores:[0,0,0,0,0]
-});
+    rounds.push({
+        name: name,
+        scores: [0,0,0,0,0]
+    });
 
-document.getElementById(
-"roundName"
-).value="";
+    document.getElementById(
+        "roundName"
+    ).value = "";
 
-save();
-render();
+    save();
+    render();
 }
 
 function setScore(
-roundIndex,
-teamIndex,
-value
-){
-rounds[roundIndex]
-.scores[teamIndex]
-=
-parseInt(value)||0;
+    roundIndex,
+    teamIndex,
+    value
+) {
 
-save();
-renderRanking();
+    rounds[roundIndex]
+    .scores[teamIndex]
+    =
+    parseInt(value) || 0;
+
+    save();
+    renderRanking();
 }
 
 function adjust(
-roundIndex,
-teamIndex,
-change
-){
+    roundIndex,
+    teamIndex,
+    change
+) {
 
-rondes[roundIndex]
-.scores[teamIndex]
-+=change;
+    rounds[roundIndex]
+    .scores[teamIndex]
+    += change;
 
-if(change > 0){
-    scoreSound.play();
-}
+    if(change > 0){
+        scoreSound.currentTime = 0;
+        scoreSound.play();
+    }
 
-if(change < 0){
-    failSound.play();
-}
+    if(change < 0){
+        failSound.currentTime = 0;
+        failSound.play();
+    }
 
-save();
-render();
-
-}
-
-
-rounds[roundIndex]
-.scores[teamIndex]
-+=change;
-
-save();
-render();
+    save();
+    render();
 }
 
 function total(team){
 
-let t=0;
+    let totaal = 0;
 
-rounds.forEach(r=>{
-t+=Number(r.scores[team]);
-});
+    rounds.forEach(r => {
+        totaal += Number(
+            r.scores[team]
+        );
+    });
 
-return t;
+    return totaal;
 }
 
 function render(){
 
-let html =
-"<table>";
+    let html =
+    "";
 
-html += "<tr><th>Team</th>";
+    html +=
+    "Team";
 
-rounds.forEach(r=>{
-html += `<th>${r.name}</th>`;
-});
+    rounds.forEach(r => {
+        html +=
+        `<th>${r.name}</th>`;
+    });
 
-html += "<th>Totaal</th></tr>";
+    html +=
+    "Totaal";
 
-for(let t=0;t<TEAMS;t++){
+    for(
+        let t=0;
+        t<TEAMS;
+        t++
+    ){
 
-const teamName=
-document.getElementById(
-"team"+t
-)?.value
-||("Team "+(t+1));
+        const teamName =
+        document.getElementById(
+            "team"+t
+        )?.value ||
+        ("Team " + (t+1));
 
-html += `
-<tr>
-<td>${teamName}</td>
-`;
+        html += `
+        
+            
+                ${teamName}
+            
+        `;
 
-rounds.forEach((r,i)=>{
+        rounds.forEach(
+        (r,i) => {
 
-html += `
-<td>
+        html += `
+        
 
-<input
-type="number"
-value="${r.scores[t]}"
-onchange="
-setScore(
-${i},
-${t},
-this.value
-)"
-style="width:60px;">
+        
 
-<br><br>
+        <ms-copilot-line-break><ms-copilot-line-break>
 
-<button onclick="
-adjust(
-${i},
-${t},
-1
-)">+1</button>
+        
+        +1
+        
 
-<button onclick="
-adjust(
-${i},
-${t},
-5
-)">+5</button>
+        
+        +5
+        
 
-<button onclick="
-adjust(
-${i},
-${t},
--1
-)">-1</button>
+        
+        -1
+        
 
-</td>
-`;
+        
+        `;
+        });
 
-});
+        html += `
+        
+        ${total(t)}
+        
+        `;
+    }
 
-html += `
-<td class="total">
-${total(t)}
-</td>
-</tr>`;
-}
+    html += "";
 
-html += "</table>";
+    document.getElementById(
+        "scoreboard"
+    ).innerHTML =
+    html;
 
-document.getElementById(
-"scoreboard"
-).innerHTML = html;
-
-renderRanking();
+    renderRanking();
 }
 
 function renderRanking(){
 
-let ranking=[];
+    let ranking = [];
 
-for(let t=0;t<TEAMS;t++){
+    for(
+        let t=0;
+        t<TEAMS;
+        t++
+    ){
 
-ranking.push({
-name:
-document.getElementById(
-"team"+t
-)?.value,
-score:
-total(t)
-});
+        ranking.push({
 
-}
+        name:
+        document.getElementById(
+            "team"+t
+        )?.value,
 
-ranking.sort(
-(a,b)=>b.score-a.score
-);
+        score:
+        total(t)
 
-if(
-ranking.length > 0 &&
-ranking[0].name !== previousLeader
-){
-    previousLeader =
-    ranking[0].name;
+        });
+    }
 
-    fanfareSound.play();
-}
+    ranking.sort(
+        (a,b)=>
+        b.score-a.score
+    );
 
+    if(
+        ranking.length > 0 &&
+        ranking[0].name !==
+        previousLeader
+    ){
 
-let html="";
+        previousLeader =
+        ranking[0].name;
 
-ranking.forEach((r,i)=>{
+        fanfareSound.currentTime = 0;
+        fanfareSound.play();
+    }
 
-let medal="";
+    let html = "";
 
-if(i===0) medal="🥇";
-if(i===1) medal="🥈";
-if(i===2) medal="🥉";
+    ranking.forEach(
+    (r,i)=>{
 
-html += `
-<li>
-${medal}
-${r.name}
- - ${r.score}
- punten
-</li>`;
-});
+        let medal = "";
 
-document.getElementById(
-"ranking"
-).innerHTML=html;
-}
+        if(i===0)
+            medal="🥇";
 
-function toggleDarkMode(){
+        if(i===1)
+            medal="🥈";
 
-document.body.classList
-.toggle("dark");
+        if(i===2)
+            medal="🥉";
 
-}
+        html += `
+        
+        ${medal}
+        ${r.name}
+        -
+        ${r.score}
+        punten
+        
+        `;
+    });
 
-function exportCSV(){
-
-let csv="Team,";
-
-rounds.forEach(r=>{
-csv+=r.name+",";
-});
-
-csv+="Totaal\n";
-
-for(let t=0;t<TEAMS;t++){
-
-csv+=
-document.getElementById(
-"team"+t
-).value + ",";
-
-rounds.forEach(r=>{
-csv+=
-r.scores[t]
-+",";
-});
-
-csv+=total(t);
-csv+="\n";
-}
-
-const blob =
-new Blob([csv]);
-
-const link =
-document.createElement("a");
-
-link.href=
-URL.createObjectURL(blob);
-
-link.download=
-"quizresultaten.csv";
-
-link.click();
-}
-
-function resetQuiz(){
-
-if(
-confirm(
-"Quiz resetten?"
-)
-){
-
-rounds=[];
-
-localStorage.removeItem(
-"quizRounds"
-);
-
-render();
-}
-}
-
-document.addEventListener(
-"input",
-renderRanking
-);
-
-render();
+    document
+    .getElementById(
+        "ranking"
+    ).innerHTML
