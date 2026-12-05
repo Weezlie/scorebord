@@ -35,6 +35,22 @@ function playBeep(frequency, duration) {
         duration
     );
 }
+function playWinnerSound() {
+
+    playBeep(523, 0.15);
+
+    setTimeout(() => {
+        playBeep(659, 0.15);
+    }, 180);
+
+    setTimeout(() => {
+        playBeep(784, 0.15);
+    }, 360);
+
+    setTimeout(() => {
+        playBeep(1047, 0.50);
+    }, 540);
+}
 
 let previousLeader = "";
 
