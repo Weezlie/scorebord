@@ -103,15 +103,20 @@ function adjust(
     rounds[roundIndex]
     .scores[teamIndex] += change;
 
-    if (change > 0) {
-        scoreSound.currentTime = 0;
-        scoreSound.play().catch(() => {});
-    }
+if(change > 0){
+    playBeep(
+        900,
+        0.12
+    );
+}
 
-    if (change < 0) {
-        failSound.currentTime = 0;
-        failSound.play().catch(() => {});
-    }
+if(change < 0){
+    playBeep(
+        250,
+        0.25
+    );
+}
+
 
     save();
     render();
@@ -232,15 +237,18 @@ function renderRanking() {
 
     if (
         ranking.length > 0 &&
-        ranking[0].name !== previousLeader
-    ) {
+        ranking[0].name !== 
 
-        previousLeader =
-        ranking[0].name;
+    playBeep(600,0.1);
 
-        fanfareSound.currentTime = 0;
-        fanfareSound.play().catch(() => {});
-    }
+setTimeout(()=>{
+playBeep(800,0.1);
+},120);
+
+setTimeout(()=>{
+playBeep(1200,0.2);
+},250);
+
 
     let html = "";
 
