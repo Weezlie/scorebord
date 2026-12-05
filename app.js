@@ -1,42 +1,34 @@
 const TEAMS = 5;
 
-const audioContext =
-new (
+const audioContext = new (
     window.AudioContext ||
     window.webkitAudioContext
 )();
 
-function playBeep(
-    frequency,
-    duration
-){
+function playBeep(frequency, duration) {
 
     const oscillator =
-    audioContext.createOscillator();
+        audioContext.createOscillator();
 
     const gainNode =
-    audioContext.createGain();
+        audioContext.createGain();
 
-    oscillator.connect(
-        gainNode
-    );
-
+    oscillator.connect(gainNode);
     gainNode.connect(
         audioContext.destination
     );
 
     oscillator.frequency.value =
-    frequency;
+        frequency;
 
-    oscillator.type =
-    "sine";
-
-    oscillator.start();
+    oscillator.type = "sine";
 
     gainNode.gain.setValueAtTime(
         0.15,
         audioContext.currentTime
     );
+
+    oscillator.start();
 
     oscillator.stop(
         audioContext.currentTime +
@@ -44,15 +36,17 @@ function playBeep(
     );
 }
 
-
 let previousLeader = "";
 
 let rounds =
 JSON.parse(
-localStorage.getItem("quizRounds")
+    localStorage.getItem(
+        "quizRounds"
+    )
 ) || [];
 
 function save() {
+
     localStorage.setItem(
         "quizRounds",
         JSON.stringify(rounds)
@@ -61,9 +55,13 @@ function save() {
 
 function addRound() {
 
+    const input =
+        document.getElementById(
+            "roundName"
+        );
+
     const name =
-    document.getElementById("roundName")
-    .value.trim();
+        input.value.trim();
 
     if (!name) return;
 
@@ -72,9 +70,7 @@ function addRound() {
         scores: [0, 0, 0, 0, 0]
     });
 
-    document.getElementById(
-        "roundName"
-    ).value = "";
+    input.value = "";
 
     save();
     render();
@@ -87,8 +83,8 @@ function setScore(
 ) {
 
     rounds[roundIndex]
-    .scores[teamIndex] =
-    parseInt(value) || 0;
+        .scores[teamIndex] =
+        parseInt(value) || 0;
 
     save();
     render();
@@ -101,35 +97,30 @@ function adjust(
 ) {
 
     rounds[roundIndex]
-    .scores[teamIndex] += change;
+        .scores[teamIndex] += change;
 
-if(change > 0){
-    playBeep(
-        900,
-        0.12
-    );
-}
+    if (change > 0) {
+        playBeep(900, 0.10);
+    }
 
-if(change < 0){
-    playBeep(
-        250,
-        0.25
-    );
-}
-
+    if (change < 0) {
+        playBeep(250, 0.20);
+    }
 
     save();
     render();
 }
 
-function total(team) {
+function total(teamIndex) {
 
     let totaal = 0;
 
     rounds.forEach(r => {
+
         totaal += Number(
-            r.scores[team]
+            r.scores[teamIndex]
         );
+
     });
 
     return totaal;
@@ -137,19 +128,39 @@ function total(team) {
 
 function render() {
 
-    let html =
-    "<table>";
+    const scoreboard =
+        document.getElementById(
+            "scoreboard"
+        );
+
+    let html = "";
+
+    if (rounds.length === 0) {
+
+        html =
+        "<p>Nog geen rondes toegevoegd.</p>";
+
+        scoreboard.innerHTML =
+            html;
+
+        renderRanking();
+        return;
+    }
+
+    html += "<table>";
 
     html +=
-    "<tr><th>Team</th>";
+        "<tr><th>Team</th>";
 
     rounds.forEach(r => {
+
         html +=
-        `<th>${r.name}</th>`;
+            `<th>${r.name}</th>`;
+
     });
 
     html +=
-    "<th>Totaal</th></tr>";
+        "<th>Totaal</th></tr>";
 
     for (
         let t = 0;
@@ -158,34 +169,55 @@ function render() {
     ) {
 
         const teamName =
-        document.getElementById(
-            "team" + t
-        )?.value ||
-        ("Team " + (t + 1));
+            document.getElementById(
+                "team" + t
+            )?.value ||
+            ("Team " + (t + 1));
 
         html += `
         <tr>
-            <td>${teamName}</td>
+        <td>${teamName}</td>
         `;
 
-        rounds.forEach((r, i) => {
+        rounds.forEach(
+            (round, roundIndex) => {
 
             html += `
             <td>
 
             <input
             type="number"
-            value="${r.scores[t]}"
-            onchange="setScore(${i},${t},this.value)"
-            style="width:60px;">
+            value="${round.scores[t]}"
+            onchange="
+            setScore(
+            ${roundIndex},
+            ${t},
+            this.value
+            )"
+            style="width:60px">
 
             <br><br>
 
-            <button onclick="adjust(${i},${t},1)">+1</button>
+            <button onclick="
+            adjust(
+            ${roundIndex},
+            ${t},
+            1
+            )">+1</button>
 
-            <button onclick="adjust(${i},${t},5)">+5</button>
+            <button onclick="
+            adjust(
+            ${roundIndex},
+            ${t},
+            5
+            )">+5</button>
 
-            <button onclick="adjust(${i},${t},-1)">-1</button>
+            <button onclick="
+            adjust(
+            ${roundIndex},
+            ${t},
+            -1
+            )">-1</button>
 
             </td>
             `;
@@ -201,16 +233,15 @@ function render() {
 
     html += "</table>";
 
-    document.getElementById(
-        "scoreboard"
-    ).innerHTML = html;
+    scoreboard.innerHTML =
+        html;
 
     renderRanking();
 }
 
 function renderRanking() {
 
-    let ranking = [];
+    const ranking = [];
 
     for (
         let t = 0;
@@ -218,15 +249,15 @@ function renderRanking() {
         t++
     ) {
 
-        ranking.push({
-            name:
+        const teamName =
             document.getElementById(
                 "team" + t
             )?.value ||
-            ("Team " + (t + 1)),
+            ("Team " + (t + 1));
 
-            score:
-            total(t)
+        ranking.push({
+            name: teamName,
+            score: total(t)
         });
     }
 
@@ -237,34 +268,46 @@ function renderRanking() {
 
     if (
         ranking.length > 0 &&
-        ranking[0].name !== 
+        ranking[0].name !==
+        previousLeader
+    ) {
 
-    playBeep(600,0.1);
+        previousLeader =
+            ranking[0].name;
 
-setTimeout(()=>{
-playBeep(800,0.1);
-},120);
+        playBeep(600, 0.10);
 
-setTimeout(()=>{
-playBeep(1200,0.2);
-},250);
+        setTimeout(() => {
+            playBeep(800, 0.10);
+        }, 120);
 
+        setTimeout(() => {
+            playBeep(1200, 0.20);
+        }, 250);
+    }
 
     let html = "";
 
-    ranking.forEach((r, i) => {
+    ranking.forEach(
+        (team, index) => {
 
         let medal = "";
 
-        if (i === 0) medal = "🥇";
-        if (i === 1) medal = "🥈";
-        if (i === 2) medal = "🥉";
+        if (index === 0)
+            medal = "🥇";
+
+        if (index === 1)
+            medal = "🥈";
+
+        if (index === 2)
+            medal = "🥉";
 
         html += `
         <li>
         ${medal}
-        ${r.name}
-        - ${r.score} punten
+        ${team.name}
+        - ${team.score}
+        punten
         </li>
         `;
     });
@@ -277,7 +320,7 @@ playBeep(1200,0.2);
 function toggleDarkMode() {
 
     document.body.classList
-    .toggle("dark");
+        .toggle("dark");
 }
 
 function exportCSV() {
@@ -285,7 +328,10 @@ function exportCSV() {
     let csv = "Team,";
 
     rounds.forEach(r => {
-        csv += r.name + ",";
+
+        csv +=
+            r.name + ",";
+
     });
 
     csv += "Totaal\n";
@@ -296,33 +342,43 @@ function exportCSV() {
         t++
     ) {
 
+        const teamName =
+            document.getElementById(
+                "team" + t
+            )?.value;
+
         csv +=
-        document.getElementById(
-            "team" + t
-        ).value + ",";
+            teamName + ",";
 
         rounds.forEach(r => {
+
             csv +=
-            r.scores[t] + ",";
+                r.scores[t] + ",";
+
         });
 
-        csv += total(t);
-        csv += "\n";
+        csv +=
+            total(t) + "\n";
     }
 
     const blob =
-    new Blob([csv], {
-        type: "text/csv"
-    });
+        new Blob(
+            [csv],
+            { type: "text/csv" }
+        );
 
     const link =
-    document.createElement("a");
+        document.createElement(
+            "a"
+        );
 
     link.href =
-    URL.createObjectURL(blob);
+        URL.createObjectURL(
+            blob
+        );
 
     link.download =
-    "quizresultaten.csv";
+        "quizresultaten.csv";
 
     link.click();
 }
@@ -330,19 +386,20 @@ function exportCSV() {
 function resetQuiz() {
 
     if (
-        confirm(
-        "Quiz resetten?"
+        !confirm(
+            "Quiz resetten?"
         )
     ) {
-
-        rounds = [];
-
-        localStorage.removeItem(
-            "quizRounds"
-        );
-
-        render();
+        return;
     }
+
+    rounds = [];
+
+    localStorage.removeItem(
+        "quizRounds"
+    );
+
+    render();
 }
 
 document.addEventListener(
