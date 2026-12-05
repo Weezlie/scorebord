@@ -1,65 +1,34 @@
 const TEAMS = 5;
 
-const audioContext = new (
-    window.AudioContext ||
-    window.webkitAudioContext
-)();
+// ===============================
+// GELUIDEN
+// ===============================
 
-function playBeep(frequency, duration) {
+const scoreSound = new Audio("sounds/score.mp3");
+const failSound = new Audio("sounds/fail.mp3");
+const leaderSound = new Audio("sounds/leader.mp3");
+const winnerSound = new Audio("sounds/winner.mp3");
 
-    const oscillator =
-        audioContext.createOscillator();
+scoreSound.preload = "auto";
+failSound.preload = "auto";
+leaderSound.preload = "auto";
+winnerSound.preload = "auto";
 
-    const gainNode =
-        audioContext.createGain();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(
-        audioContext.destination
-    );
-
-    oscillator.frequency.value =
-        frequency;
-
-    oscillator.type = "sine";
-
-    gainNode.gain.setValueAtTime(
-        0.15,
-        audioContext.currentTime
-    );
-
-    oscillator.start();
-
-    oscillator.stop(
-        audioContext.currentTime +
-        duration
-    );
-}
-function playWinnerSound() {
-
-    playBeep(523, 0.15);
-
-    setTimeout(() => {
-        playBeep(659, 0.15);
-    }, 180);
-
-    setTimeout(() => {
-        playBeep(784, 0.15);
-    }, 360);
-
-    setTimeout(() => {
-        playBeep(1047, 0.50);
-    }, 540);
-}
-
+// Onthoudt welk team momenteel leider is.
 let previousLeader = "";
 
+// ===============================
+// QUIZGEGEVENS LADEN
+// ===============================
+
 let rounds =
-JSON.parse(
-    localStorage.getItem(
-        "quizRounds"
-    )
-) || [];
+    JSON.parse(
+        localStorage.getItem("quizRounds")
+    ) || [];
+
+// ===============================
+// OPSLAAN
+// ===============================
 
 function save() {
 
@@ -69,17 +38,54 @@ function save() {
     );
 }
 
+// ===============================
+// GELUID AFSPELEN
+// ===============================
+
+function playSound(sound) {
+
+    sound.pause();
+    sound.currentTime = 0;
+
+    sound.play().catch(error => {
+        console.log(
+            "Geluid kon niet worden afgespeeld:",
+            error
+        );
+    });
+}
+
+// ===============================
+// WINNAAR-GELUID
+// ===============================
+
+function playWinnerSound() {
+
+    playSound(winnerSound);
+}
+
+// ===============================
+// RONDE TOEVOEGEN
+// ===============================
+
 function addRound() {
 
     const input =
-        document.getElementById(
-            "roundName"
+        document.getElementById("roundName");
+
+    if (!input) {
+        console.error(
+            "Het element roundName bestaat niet."
         );
+        return;
+    }
 
     const name =
         input.value.trim();
 
-    if (!name) return;
+    if (!name) {
+        return;
+    }
 
     rounds.push({
         name: name,
@@ -92,19 +98,48 @@ function addRound() {
     render();
 }
 
+// ===============================
+// SCORE HANDMATIG WIJZIGEN
+// ===============================
+
 function setScore(
     roundIndex,
     teamIndex,
     value
 ) {
 
+    if (!rounds[roundIndex]) {
+        return;
+    }
+
+    const newScore =
+        parseInt(value, 10) || 0;
+
+    const oldScore =
+        Number(
+            rounds[roundIndex]
+                .scores[teamIndex]
+        ) || 0;
+
     rounds[roundIndex]
         .scores[teamIndex] =
-        parseInt(value) || 0;
+        newScore;
+
+    if (newScore > oldScore) {
+        playSound(scoreSound);
+    }
+
+    if (newScore < oldScore) {
+        playSound(failSound);
+    }
 
     save();
     render();
 }
+
+// ===============================
+// +1 / +5 / -1
+// ===============================
 
 function adjust(
     roundIndex,
@@ -112,35 +147,69 @@ function adjust(
     change
 ) {
 
+    if (!rounds[roundIndex]) {
+        return;
+    }
+
     rounds[roundIndex]
         .scores[teamIndex] += change;
 
     if (change > 0) {
-        playBeep(900, 0.10);
+        playSound(scoreSound);
     }
 
     if (change < 0) {
-        playBeep(250, 0.20);
+        playSound(failSound);
     }
 
     save();
     render();
 }
 
+// ===============================
+// TOTAALSCORE
+// ===============================
+
 function total(teamIndex) {
 
     let totaal = 0;
 
-    rounds.forEach(r => {
+    rounds.forEach(round => {
 
-        totaal += Number(
-            r.scores[teamIndex]
-        );
-
+        totaal +=
+            Number(
+                round.scores[teamIndex]
+            ) || 0;
     });
 
     return totaal;
 }
+
+// ===============================
+// TEAMNAAM OPHALEN
+// ===============================
+
+function getTeamName(teamIndex) {
+
+    const input =
+        document.getElementById(
+            "team" + teamIndex
+        );
+
+    if (!input) {
+        return "Team " + (teamIndex + 1);
+    }
+
+    const name =
+        input.value.trim();
+
+    return name ||
+        "Team " + (teamIndex + 1);
+}
+
+// ===============================
+// SCOREBORD TONEN
+// ===============================
 
 function render() {
 
@@ -149,157 +218,203 @@ function render() {
             "scoreboard"
         );
 
-    let html = "";
+    if (!scoreboard) {
+        console.error(
+            "Het element scoreboard bestaat niet."
+        );
+        return;
+    }
 
     if (rounds.length === 0) {
 
-        html =
-        "<p>Nog geen rondes toegevoegd.</p>";
-
         scoreboard.innerHTML =
-            html;
+            "<p>Nog geen rondes toegevoegd.</p>";
 
-        renderRanking();
+        renderRanking(false);
+
         return;
     }
+
+    let html = "";
 
     html += "<table>";
 
     html +=
-        "<tr><th>Team</th>";
+        "<thead><tr>";
 
-    rounds.forEach(r => {
+    html +=
+        "<th>Team</th>";
+
+    rounds.forEach(round => {
 
         html +=
-            `<th>${r.name}</th>`;
-
+            `<th>${escapeHtml(round.name)}</th>`;
     });
 
     html +=
-        "<th>Totaal</th></tr>";
+        "<th>Totaal</th>";
+
+    html +=
+        "</tr></thead>";
+
+    html += "<tbody>";
 
     for (
-        let t = 0;
-        t < TEAMS;
-        t++
+        let teamIndex = 0;
+        teamIndex < TEAMS;
+        teamIndex++
     ) {
 
         const teamName =
-            document.getElementById(
-                "team" + t
-            )?.value ||
-            ("Team " + (t + 1));
+            getTeamName(teamIndex);
 
-        html += `
-        <tr>
-        <td>${teamName}</td>
-        `;
+        html += "<tr>";
+
+        html +=
+            `<td class="team-name">
+                ${escapeHtml(teamName)}
+            </td>`;
 
         rounds.forEach(
             (round, roundIndex) => {
 
-            html += `
-            <td>
+                html += `
+                <td class="score-cell">
 
-            <input
-            type="number"
-            value="${round.scores[t]}"
-            onchange="
-            setScore(
-            ${roundIndex},
-            ${t},
-            this.value
-            )"
-            style="width:60px">
+                    <input
+                        type="number"
+                        value="${round.scores[teamIndex]}"
+                        onchange="setScore(
+                            ${roundIndex},
+                            ${teamIndex},
+                            this.value
+                        )"
+                    >
 
-            <br><br>
+                    <div class="score-buttons">
 
-            <button onclick="
-            adjust(
-            ${roundIndex},
-            ${t},
-            1
-            )">+1</button>
+                        <button
+                            type="button"
+                            onclick="adjust(
+                                ${roundIndex},
+                                ${teamIndex},
+                                1
+                            )"
+                        >
+                            +1
+                        </button>
 
-            <button onclick="
-            adjust(
-            ${roundIndex},
-            ${t},
-            5
-            )">+5</button>
+                        <button
+                            type="button"
+                            onclick="adjust(
+                                ${roundIndex},
+                                ${teamIndex},
+                                5
+                            )"
+                        >
+                            +5
+                        </button>
 
-            <button onclick="
-            adjust(
-            ${roundIndex},
-            ${t},
-            -1
-            )">-1</button>
+                        <button
+                            type="button"
+                            onclick="adjust(
+                                ${roundIndex},
+                                ${teamIndex},
+                                -1
+                            )"
+                        >
+                            -1
+                        </button>
 
-            </td>
-            `;
-        });
+                    </div>
 
-        html += `
-        <td class="total">
-        ${total(t)}
-        </td>
-        </tr>
-        `;
+                </td>
+                `;
+            }
+        );
+
+        html +=
+            `<td class="total">
+                ${total(teamIndex)}
+            </td>`;
+
+        html += "</tr>";
     }
+
+    html += "</tbody>";
 
     html += "</table>";
 
-    scoreboard.innerHTML =
-        html;
+    scoreboard.innerHTML = html;
 
-    renderRanking();
+    renderRanking(true);
 }
 
-function renderRanking() {
+// ===============================
+// KLASSEMENT
+// ===============================
+
+function renderRanking(
+    allowLeaderSound = true
+) {
+
+    const rankingElement =
+        document.getElementById(
+            "ranking"
+        );
+
+    if (!rankingElement) {
+        return;
+    }
 
     const ranking = [];
 
     for (
-        let t = 0;
-        t < TEAMS;
-        t++
+        let teamIndex = 0;
+        teamIndex < TEAMS;
+        teamIndex++
     ) {
 
-        const teamName =
-            document.getElementById(
-                "team" + t
-            )?.value ||
-            ("Team " + (t + 1));
-
         ranking.push({
-            name: teamName,
-            score: total(t)
+            name:
+                getTeamName(teamIndex),
+
+            score:
+                total(teamIndex)
         });
     }
 
     ranking.sort(
         (a, b) =>
-        b.score - a.score
+            b.score - a.score
     );
 
+    const currentLeader =
+        ranking.length > 0
+        ? ranking[0].name
+        : "";
+
+    /*
+       Het leader-geluid speelt alleen:
+       - als er al een vorige leider was;
+       - als de leider veranderd is;
+       - en wanneer renderRanking dit toestaat.
+    */
+
     if (
-        ranking.length > 0 &&
-        ranking[0].name !==
-        previousLeader
+        allowLeaderSound &&
+        previousLeader !== "" &&
+        currentLeader !== "" &&
+        currentLeader !== previousLeader
     ) {
 
+        playSound(leaderSound);
+    }
+
+    if (currentLeader !== "") {
+
         previousLeader =
-            ranking[0].name;
-
-        playBeep(600, 0.10);
-
-        setTimeout(() => {
-            playBeep(800, 0.10);
-        }, 120);
-
-        setTimeout(() => {
-            playBeep(1200, 0.20);
-        }, 250);
+            currentLeader;
     }
 
     let html = "";
@@ -307,109 +422,197 @@ function renderRanking() {
     ranking.forEach(
         (team, index) => {
 
-        let medal = "";
+            let medal = "";
 
-        if (index === 0)
-            medal = "🥇";
+            if (index === 0) {
+                medal = "🥇";
+            }
 
-        if (index === 1)
-            medal = "🥈";
+            if (index === 1) {
+                medal = "🥈";
+            }
 
-        if (index === 2)
-            medal = "🥉";
+            if (index === 2) {
+                medal = "🥉";
+            }
 
-        html += `
-        <li>
-        ${medal}
-        ${team.name}
-        - ${team.score}
-        punten
-        </li>
-        `;
-    });
+            html += `
+            <li>
+                ${medal}
+                ${escapeHtml(team.name)}
+                - ${team.score} punten
+            </li>
+            `;
+        }
+    );
 
-    document.getElementById(
-        "ranking"
-    ).innerHTML = html;
+    rankingElement.innerHTML =
+        html;
 }
+
+// ===============================
+// DONKERE MODUS
+// ===============================
 
 function toggleDarkMode() {
 
-    document.body.classList
+    document.body
+        .classList
         .toggle("dark");
 }
 
+// ===============================
+// CSV EXPORT
+// ===============================
+
 function exportCSV() {
 
-    let csv = "Team,";
+    const rows = [];
 
-    rounds.forEach(r => {
+    const header = [
+        "Team",
+        ...rounds.map(
+            round => round.name
+        ),
+        "Totaal"
+    ];
 
-        csv +=
-            r.name + ",";
-
-    });
-
-    csv += "Totaal\n";
+    rows.push(header);
 
     for (
-        let t = 0;
-        t < TEAMS;
-        t++
+        let teamIndex = 0;
+        teamIndex < TEAMS;
+        teamIndex++
     ) {
 
-        const teamName =
-            document.getElementById(
-                "team" + t
-            )?.value;
+        const row = [];
 
-        csv +=
-            teamName + ",";
+        row.push(
+            getTeamName(teamIndex)
+        );
 
-        rounds.forEach(r => {
+        rounds.forEach(round => {
 
-            csv +=
-                r.scores[t] + ",";
-
+            row.push(
+                round.scores[
+                    teamIndex
+                ]
+            );
         });
 
-        csv +=
-            total(t) + "\n";
+        row.push(
+            total(teamIndex)
+        );
+
+        rows.push(row);
     }
+
+    const csv =
+        rows
+            .map(row =>
+                row
+                    .map(csvValue)
+                    .join(";")
+            )
+            .join("\n");
 
     const blob =
         new Blob(
-            [csv],
-            { type: "text/csv" }
+            ["\uFEFF" + csv],
+            {
+                type:
+                    "text/csv;charset=utf-8;"
+            }
         );
+
+    const url =
+        URL.createObjectURL(blob);
 
     const link =
-        document.createElement(
-            "a"
-        );
+        document.createElement("a");
 
-    link.href =
-        URL.createObjectURL(
-            blob
-        );
+    link.href = url;
 
     link.download =
         "quizresultaten.csv";
 
+    document.body.appendChild(
+        link
+    );
+
     link.click();
+
+    document.body.removeChild(
+        link
+    );
+
+    URL.revokeObjectURL(url);
 }
+
+// ===============================
+// CSV VEILIG MAKEN
+// ===============================
+
+function csvValue(value) {
+
+    const text =
+        String(value ?? "");
+
+    return '"' +
+        text.replace(
+            /"/g,
+            '""'
+        ) +
+        '"';
+}
+
+// ===============================
+// HTML VEILIG TONEN
+// ===============================
+
+function escapeHtml(value) {
+
+    return String(value)
+        .replace(
+            /&/g,
+            "&"
+        )
+        .replace(
+            /</g,
+            "<"
+        )
+        .replace(
+            />/g,
+            ">"
+        )
+        .replace(
+            /"/g,
+            """
+        )
+        .replace(
+            /'/g,
+            "'"
+        );
+}
+
+// ===============================
+// QUIZ RESETTEN
+// ===============================
 
 function resetQuiz() {
 
-    if (
-        !confirm(
-            "Quiz resetten?"
-        )
-    ) {
+    const confirmed =
+        confirm(
+            "Wil je alle rondes en scores wissen?"
+        );
+
+    if (!confirmed) {
         return;
     }
 
     rounds = [];
+
+    previousLeader = "";
 
     localStorage.removeItem(
         "quizRounds"
@@ -418,9 +621,40 @@ function resetQuiz() {
     render();
 }
 
-document.addEventListener(
-    "input",
-    renderRanking
-);
+// ===============================
+// TEAMNAMEN LIVE BIJWERKEN
+// ===============================
+
+for (
+    let teamIndex = 0;
+    teamIndex < TEAMS;
+    teamIndex++
+) {
+
+    const teamInput =
+        document.getElementById(
+            "team" + teamIndex
+        );
+
+    if (teamInput) {
+
+        teamInput.addEventListener(
+            "input",
+            () => {
+
+                /*
+                   Geen leader-geluid wanneer alleen
+                   een teamnaam aangepast wordt.
+                */
+
+                renderRanking(false);
+            }
+        );
+    }
+}
+
+// ===============================
+// APP STARTEN
+// ===============================
 
 render();
