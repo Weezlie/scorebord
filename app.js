@@ -1,47 +1,257 @@
 "use strict";
 
-const TEAMS = 5;
+// ==========================================
+// STANDAARDINSTELLINGEN
+// ==========================================
+
+const DEFAULT_TEAMS = [
+    {
+        id: createId(),
+        name: "Team A"
+    },
+    {
+        id: createId(),
+        name: "Team B"
+    },
+    {
+        id: createId(),
+        name: "Team C"
+    },
+    {
+        id: createId(),
+        name: "Team D"
+    }
+];
 
 // ==========================================
 // GELUIDEN
 // ==========================================
 
-const scoreSound = new Audio("sounds/score.mp3");
-const failSound = new Audio("sounds/fail.mp3");
-const leaderSound = new Audio("sounds/leader.mp3");
-const winnerSound = new Audio("sounds/winner.mp3");
+const scoreSound =
+    new Audio("sounds/score.mp3");
 
-scoreSound.preload = "auto";
-failSound.preload = "auto";
-leaderSound.preload = "auto";
-winnerSound.preload = "auto";
+const failSound =
+    new Audio("sounds/fail.mp3");
+
+const leaderSound =
+    new Audio("sounds/leader.mp3");
+
+const winnerSound =
+    new Audio("sounds/winner.mp3");
+
+const allSounds = [
+    scoreSound,
+    failSound,
+    leaderSound,
+    winnerSound
+];
+
+allSounds.forEach(sound => {
+
+    sound.preload = "auto";
+
+});
 
 // ==========================================
-// QUIZGEGEVENS
+// APPGEGEVENS
 // ==========================================
 
-let previousLeader = "";
+let teams = [];
 let rounds = [];
+let previousLeaderId = "";
+let quizTitle = "";
 
-try {
+// ==========================================
+// UNIEKE ID MAKEN
+// ==========================================
 
-    const storedRounds =
-        JSON.parse(
-            localStorage.getItem("quizRounds") || "[]"
-        );
+function createId() {
 
-    if (Array.isArray(storedRounds)) {
-        rounds = storedRounds;
+    return (
+        Date.now().toString(36) +
+        Math.random()
+            .toString(36)
+            .slice(2, 9)
+    );
+}
+
+// ==========================================
+// OPGESLAGEN GEGEVENS LADEN
+// ==========================================
+
+function loadData() {
+
+    try {
+
+        const storedTeams =
+            JSON.parse(
+                localStorage.getItem(
+                    "quizTeams"
+                ) || "null"
+            );
+
+        if (
+            Array.isArray(storedTeams) &&
+            storedTeams.length > 0
+        ) {
+
+            teams =
+                storedTeams.map(team => ({
+
+                    id:
+                        team.id ||
+                        createId(),
+
+                    name:
+                        team.name ||
+                        "Team"
+
+                }));
+
+        } else {
+
+            teams =
+                DEFAULT_TEAMS.map(team => ({
+
+                    id: team.id,
+                    name: team.name
+
+                }));
+        }
+
+    } catch (error) {
+
+        teams =
+            DEFAULT_TEAMS.map(team => ({
+
+                id: team.id,
+                name: team.name
+
+            }));
     }
 
-} catch (error) {
+    try {
 
-    console.log(
-        "Opgeslagen quizgegevens konden niet worden geladen.",
-        error
+        const storedRounds =
+            JSON.parse(
+                localStorage.getItem(
+                    "quizRounds"
+                ) || "[]"
+            );
+
+        if (Array.isArray(storedRounds)) {
+
+            rounds =
+                storedRounds.map(round => ({
+
+                    id:
+                        round.id ||
+                        createId(),
+
+                    name:
+                        round.name ||
+                        "Ronde",
+
+                    scores:
+                        normalizeScores(
+                            round.scores
+                        )
+
+                }));
+
+        }
+
+    } catch (error) {
+
+        rounds = [];
+    }
+
+    quizTitle =
+        localStorage.getItem(
+            "quizTitle"
+        ) || "";
+}
+
+// ==========================================
+// OUDE EN NIEUWE SCORES NORMALISEREN
+// ==========================================
+
+function normalizeScores(scores) {
+
+    const normalized = {};
+
+    /*
+        Nieuwe opslag gebruikt team-ID's.
+    */
+
+    if (
+        scores &&
+        !Array.isArray(scores) &&
+        typeof scores === "object"
+    ) {
+
+        teams.forEach(team => {
+
+            normalized[team.id] =
+                Number(
+                    scores[team.id]
+                ) || 0;
+
+        });
+
+        return normalized;
+    }
+
+    /*
+        Ondersteuning voor oudere rondes,
+        waarin scores als array opgeslagen waren.
+    */
+
+    if (Array.isArray(scores)) {
+
+        teams.forEach(
+            (team, index) => {
+
+                normalized[team.id] =
+                    Number(
+                        scores[index]
+                    ) || 0;
+
+            }
+        );
+
+        return normalized;
+    }
+
+    teams.forEach(team => {
+
+        normalized[team.id] = 0;
+
+    });
+
+    return normalized;
+}
+
+// ==========================================
+// GEGEVENS OPSLAAN
+// ==========================================
+
+function saveData() {
+
+    localStorage.setItem(
+        "quizTeams",
+        JSON.stringify(teams)
     );
 
-    rounds = [];
+    localStorage.setItem(
+        "quizRounds",
+        JSON.stringify(rounds)
+    );
+
+    localStorage.setItem(
+        "quizTitle",
+        quizTitle
+    );
 }
 
 // ==========================================
@@ -54,52 +264,255 @@ function playSound(sound) {
 
     sound.currentTime = 0;
 
-    sound.play().catch(error => {
+    sound
+        .play()
+        .catch(error => {
 
-        console.log(
-            "Geluid kon niet worden afgespeeld:",
-            error
-        );
+            console.log(
+                "Geluid kon niet worden afgespeeld:",
+                error
+            );
+
+        });
+}
+
+// ==========================================
+// TEAM TOEVOEGEN
+// ==========================================
+
+function addTeam() {
+
+    const nextNumber =
+        teams.length + 1;
+
+    const newTeam = {
+
+        id: createId(),
+
+        name:
+            "Team " +
+            nextNumber
+
+    };
+
+    teams.push(
+        newTeam
+    );
+
+    rounds.forEach(round => {
+
+        round.scores[
+            newTeam.id
+        ] = 0;
 
     });
+
+    saveData();
+
+    renderEverything();
 }
 
 // ==========================================
-// QUIZ OPSLAAN
+// TEAM VERWIJDEREN
 // ==========================================
 
-function save() {
+function removeTeam(teamId) {
 
-    localStorage.setItem(
-        "quizRounds",
-        JSON.stringify(rounds)
-    );
-}
+    if (teams.length <= 1) {
 
-// ==========================================
-// TEAMNAAM OPHALEN
-// ==========================================
-
-function getTeamName(teamIndex) {
-
-    const input =
-        document.getElementById(
-            "team" + teamIndex
+        alert(
+            "Er moet minstens één team overblijven."
         );
 
-    if (
-        input &&
-        input.value.trim()
-    ) {
-
-        return input.value.trim();
+        return;
     }
 
-    return "Team " + (teamIndex + 1);
+    const team =
+        teams.find(
+            item =>
+                item.id === teamId
+        );
+
+    if (!team) {
+        return;
+    }
+
+    const confirmed =
+        confirm(
+            'Wil je "' +
+            team.name +
+            '" verwijderen?'
+        );
+
+    if (!confirmed) {
+        return;
+    }
+
+    teams =
+        teams.filter(
+            item =>
+                item.id !== teamId
+        );
+
+    rounds.forEach(round => {
+
+        delete round.scores[
+            teamId
+        ];
+
+    });
+
+    if (
+        previousLeaderId ===
+        teamId
+    ) {
+
+        previousLeaderId = "";
+    }
+
+    saveData();
+
+    renderEverything();
 }
 
 // ==========================================
-// NIEUWE RONDE TOEVOEGEN
+// TEAMNAAM WIJZIGEN
+// ==========================================
+
+function updateTeamName(
+    teamId,
+    value
+) {
+
+    const team =
+        teams.find(
+            item =>
+                item.id === teamId
+        );
+
+    if (!team) {
+        return;
+    }
+
+    team.name =
+        value.trim() ||
+        "Team";
+
+    saveData();
+
+    renderScoreboard();
+
+    renderRanking(false);
+}
+
+// ==========================================
+// TEAMVELDEN TONEN
+// ==========================================
+
+function renderTeams() {
+
+    const container =
+        document.getElementById(
+            "teamsContainer"
+        );
+
+    if (!container) {
+        return;
+    }
+
+    let html = "";
+
+    teams.forEach(
+        (team, index) => {
+
+            html += `
+                <div class="team-editor">
+
+                    <label
+                        for="team-${team.id}"
+                    >
+                        Team ${index + 1}
+                    </label>
+
+                    <div class="team-editor-row">
+
+                        <input
+                            id="team-${team.id}"
+                            type="text"
+                            value="${escapeHtml(team.name)}"
+                            data-team-name="${team.id}"
+                            aria-label="Naam van team ${index + 1}"
+                        >
+
+                        <button
+                            type="button"
+                            class="remove-team-button"
+                            data-remove-team="${team.id}"
+                            aria-label="Verwijder ${escapeHtml(team.name)}"
+                            title="Team verwijderen"
+                        >
+                            🗑
+                        </button>
+
+                    </div>
+
+                </div>
+            `;
+
+        }
+    );
+
+    container.innerHTML =
+        html;
+
+    container
+        .querySelectorAll(
+            "[data-team-name]"
+        )
+        .forEach(input => {
+
+            input.addEventListener(
+                "change",
+                event => {
+
+                    updateTeamName(
+                        event.target
+                            .dataset
+                            .teamName,
+
+                        event.target
+                            .value
+                    );
+
+                }
+            );
+
+        });
+
+    container
+        .querySelectorAll(
+            "[data-remove-team]"
+        )
+        .forEach(button => {
+
+            button.addEventListener(
+                "click",
+                event => {
+
+                    removeTeam(
+                        event.currentTarget
+                            .dataset
+                            .removeTeam
+                    );
+
+                }
+            );
+
+        });
+}
+
+// ==========================================
+// RONDE TOEVOEGEN
 // ==========================================
 
 function addRound() {
@@ -110,11 +523,6 @@ function addRound() {
         );
 
     if (!input) {
-
-        console.error(
-            "Het veld roundName werd niet gevonden."
-        );
-
         return;
     }
 
@@ -128,45 +536,98 @@ function addRound() {
         return;
     }
 
+    const scores = {};
+
+    teams.forEach(team => {
+
+        scores[team.id] = 0;
+
+    });
+
     rounds.push({
+
+        id: createId(),
 
         name: name,
 
-        scores: [
-            0,
-            0,
-            0,
-            0,
-            0
-        ]
+        scores: scores
 
     });
 
     input.value = "";
 
-    save();
+    saveData();
 
-    render();
+    renderScoreboard();
+
+    renderRanking(false);
 }
 
 // ==========================================
-// SCORE HANDMATIG INVULLEN
+// RONDE VERWIJDEREN
+// ==========================================
+
+function removeRound(roundId) {
+
+    const round =
+        rounds.find(
+            item =>
+                item.id === roundId
+        );
+
+    if (!round) {
+        return;
+    }
+
+    const confirmed =
+        confirm(
+            'Wil je de ronde "' +
+            round.name +
+            '" verwijderen?'
+        );
+
+    if (!confirmed) {
+        return;
+    }
+
+    rounds =
+        rounds.filter(
+            item =>
+                item.id !== roundId
+        );
+
+    saveData();
+
+    renderScoreboard();
+
+    renderRanking(false);
+}
+
+// ==========================================
+// SCORE INSTELLEN
 // ==========================================
 
 function setScore(
-    roundIndex,
-    teamIndex,
+    roundId,
+    teamId,
     value
 ) {
 
-    if (!rounds[roundIndex]) {
+    const round =
+        rounds.find(
+            item =>
+                item.id === roundId
+        );
+
+    if (!round) {
         return;
     }
 
     const oldScore =
         Number(
-            rounds[roundIndex]
-                .scores[teamIndex]
+            round.scores[
+                teamId
+            ]
         ) || 0;
 
     const newScore =
@@ -175,51 +636,68 @@ function setScore(
             10
         ) || 0;
 
-    rounds[roundIndex]
-        .scores[teamIndex] =
-        newScore;
+    round.scores[
+        teamId
+    ] = newScore;
 
-    if (newScore > oldScore) {
+    if (
+        newScore >
+        oldScore
+    ) {
 
         playSound(
             scoreSound
         );
 
-    } else if (newScore < oldScore) {
+    } else if (
+        newScore <
+        oldScore
+    ) {
 
         playSound(
             failSound
         );
     }
 
-    save();
+    saveData();
 
-    render();
+    renderScoreboard();
+
+    renderRanking(true);
 }
 
 // ==========================================
-// +1 / +5 / -1
+// SCORE AANPASSEN
 // ==========================================
 
-function adjust(
-    roundIndex,
-    teamIndex,
+function adjustScore(
+    roundId,
+    teamId,
     change
 ) {
 
-    if (!rounds[roundIndex]) {
+    const round =
+        rounds.find(
+            item =>
+                item.id === roundId
+        );
+
+    if (!round) {
         return;
     }
 
     const currentScore =
         Number(
-            rounds[roundIndex]
-                .scores[teamIndex]
+            round.scores[
+                teamId
+            ]
         ) || 0;
 
-    rounds[roundIndex]
-        .scores[teamIndex] =
-        currentScore + change;
+    round.scores[
+        teamId
+    ] =
+        currentScore +
+        change;
 
     if (change > 0) {
 
@@ -227,74 +705,55 @@ function adjust(
             scoreSound
         );
 
-    } else if (change < 0) {
+    } else {
 
         playSound(
             failSound
         );
     }
 
-    save();
+    saveData();
 
-    render();
+    renderScoreboard();
+
+    renderRanking(true);
 }
 
 // ==========================================
 // TOTAAL BEREKENEN
 // ==========================================
 
-function total(teamIndex) {
+function totalForTeam(
+    teamId
+) {
 
-    let totaal = 0;
+    return rounds.reduce(
+        (
+            total,
+            round
+        ) => {
 
-    rounds.forEach(round => {
+            return (
+                total +
+                (
+                    Number(
+                        round.scores[
+                            teamId
+                        ]
+                    ) || 0
+                )
+            );
 
-        totaal +=
-            Number(
-                round.scores[
-                    teamIndex
-                ]
-            ) || 0;
-
-    });
-
-    return totaal;
-}
-
-// ==========================================
-// HTML VEILIG MAKEN
-// ==========================================
-
-function escapeHtml(value) {
-
-    return String(value)
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-        .replace(
-            /</g,
-            "&lt;"
-        )
-        .replace(
-            />/g,
-            "&gt;"
-        )
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-        .replace(
-            /'/g,
-            "&#039;"
-        );
+        },
+        0
+    );
 }
 
 // ==========================================
 // SCOREBORD TONEN
 // ==========================================
 
-function render() {
+function renderScoreboard() {
 
     const scoreboard =
         document.getElementById(
@@ -302,20 +761,17 @@ function render() {
         );
 
     if (!scoreboard) {
-
-        console.error(
-            "scoreboard werd niet gevonden."
-        );
-
         return;
     }
 
-    if (rounds.length === 0) {
+    if (
+        rounds.length === 0
+    ) {
 
         scoreboard.innerHTML =
-            "<p>Nog geen rondes toegevoegd.</p>";
-
-        renderRanking(false);
+            '<p class="empty-message">' +
+            "Nog geen rondes toegevoegd." +
+            "</p>";
 
         return;
     }
@@ -332,10 +788,28 @@ function render() {
 
     rounds.forEach(round => {
 
-        html +=
-            "<th>" +
-            escapeHtml(round.name) +
-            "</th>";
+        html += `
+            <th>
+
+                <div class="round-heading">
+
+                    <span>
+                        ${escapeHtml(round.name)}
+                    </span>
+
+                    <button
+                        type="button"
+                        class="remove-round-button"
+                        data-remove-round="${round.id}"
+                        title="Ronde verwijderen"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+            </th>
+        `;
 
     });
 
@@ -347,87 +821,84 @@ function render() {
 
     html += "<tbody>";
 
-    for (
-        let teamIndex = 0;
-        teamIndex < TEAMS;
-        teamIndex++
-    ) {
-
-        const teamName =
-            getTeamName(
-                teamIndex
-            );
+    teams.forEach(team => {
 
         html += "<tr>";
 
         html +=
             '<td class="team-name">' +
-            escapeHtml(teamName) +
+            escapeHtml(
+                team.name
+            ) +
             "</td>";
 
-        rounds.forEach(
-            (
-                round,
-                roundIndex
-            ) => {
+        rounds.forEach(round => {
 
-                html +=
-                    '<td class="score-cell">';
-
-                html +=
-                    '<input type="number" ' +
-                    'value="' +
+            const score =
+                Number(
                     round.scores[
-                        teamIndex
-                    ] +
-                    '" ' +
-                    'onchange="setScore(' +
-                    roundIndex +
-                    "," +
-                    teamIndex +
-                    ',this.value)">';
+                        team.id
+                    ]
+                ) || 0;
 
-                html +=
-                    '<div class="score-buttons">';
+            html += `
+                <td class="score-cell">
 
-                html +=
-                    '<button type="button" ' +
-                    'onclick="adjust(' +
-                    roundIndex +
-                    "," +
-                    teamIndex +
-                    ',1)">+1</button>';
+                    <input
+                        type="number"
+                        value="${score}"
+                        data-score-round="${round.id}"
+                        data-score-team="${team.id}"
+                        aria-label="Score ${escapeHtml(team.name)} in ${escapeHtml(round.name)}"
+                    >
 
-                html +=
-                    '<button type="button" ' +
-                    'onclick="adjust(' +
-                    roundIndex +
-                    "," +
-                    teamIndex +
-                    ',5)">+5</button>';
+                    <div class="score-buttons">
 
-                html +=
-                    '<button type="button" ' +
-                    'onclick="adjust(' +
-                    roundIndex +
-                    "," +
-                    teamIndex +
-                    ',-1)">-1</button>';
+                        <button
+                            type="button"
+                            data-adjust-round="${round.id}"
+                            data-adjust-team="${team.id}"
+                            data-adjust-value="1"
+                        >
+                            +1
+                        </button>
 
-                html += "</div>";
+                        <button
+                            type="button"
+                            data-adjust-round="${round.id}"
+                            data-adjust-team="${team.id}"
+                            data-adjust-value="5"
+                        >
+                            +5
+                        </button>
 
-                html += "</td>";
+                        <button
+                            type="button"
+                            class="minus-button"
+                            data-adjust-round="${round.id}"
+                            data-adjust-team="${team.id}"
+                            data-adjust-value="-1"
+                        >
+                            -1
+                        </button>
 
-            }
-        );
+                    </div>
+
+                </td>
+            `;
+
+        });
 
         html +=
             '<td class="total">' +
-            total(teamIndex) +
+            totalForTeam(
+                team.id
+            ) +
             "</td>";
 
         html += "</tr>";
-    }
+
+    });
 
     html += "</tbody>";
 
@@ -436,11 +907,93 @@ function render() {
     scoreboard.innerHTML =
         html;
 
-    renderRanking(true);
+    scoreboard
+        .querySelectorAll(
+            "[data-score-round]"
+        )
+        .forEach(input => {
+
+            input.addEventListener(
+                "change",
+                event => {
+
+                    setScore(
+
+                        event.target
+                            .dataset
+                            .scoreRound,
+
+                        event.target
+                            .dataset
+                            .scoreTeam,
+
+                        event.target
+                            .value
+
+                    );
+
+                }
+            );
+
+        });
+
+    scoreboard
+        .querySelectorAll(
+            "[data-adjust-round]"
+        )
+        .forEach(button => {
+
+            button.addEventListener(
+                "click",
+                event => {
+
+                    adjustScore(
+
+                        event.currentTarget
+                            .dataset
+                            .adjustRound,
+
+                        event.currentTarget
+                            .dataset
+                            .adjustTeam,
+
+                        Number(
+                            event.currentTarget
+                                .dataset
+                                .adjustValue
+                        )
+
+                    );
+
+                }
+            );
+
+        });
+
+    scoreboard
+        .querySelectorAll(
+            "[data-remove-round]"
+        )
+        .forEach(button => {
+
+            button.addEventListener(
+                "click",
+                event => {
+
+                    removeRound(
+                        event.currentTarget
+                            .dataset
+                            .removeRound
+                    );
+
+                }
+            );
+
+        });
 }
 
 // ==========================================
-// KLASSEMENT
+// KLASSEMENT TONEN
 // ==========================================
 
 function renderRanking(
@@ -456,57 +1009,52 @@ function renderRanking(
         return;
     }
 
-    const ranking = [];
+    const ranking =
+        teams.map(
+            (
+                team,
+                index
+            ) => ({
 
-    for (
-        let teamIndex = 0;
-        teamIndex < TEAMS;
-        teamIndex++
-    ) {
+                id: team.id,
 
-        ranking.push({
+                name:
+                    team.name,
 
-            name:
-                getTeamName(
-                    teamIndex
-                ),
+                score:
+                    totalForTeam(
+                        team.id
+                    ),
 
-            score:
-                total(
-                    teamIndex
-                ),
+                originalIndex:
+                    index
 
-            originalIndex:
-                teamIndex
-
-        });
-    }
+            })
+        );
 
     ranking.sort(
-        (a, b) => {
+        (
+            first,
+            second
+        ) => {
 
             if (
-                b.score !==
-                a.score
+                second.score !==
+                first.score
             ) {
 
                 return (
-                    b.score -
-                    a.score
+                    second.score -
+                    first.score
                 );
             }
 
             return (
-                a.originalIndex -
-                b.originalIndex
+                first.originalIndex -
+                second.originalIndex
             );
         }
     );
-
-    const currentLeader =
-        ranking.length > 0
-            ? ranking[0].name
-            : "";
 
     const hasScores =
         ranking.some(
@@ -514,14 +1062,17 @@ function renderRanking(
                 team.score !== 0
         );
 
-    // Leader-geluid alleen nadat
-    // er daadwerkelijk punten zijn.
+    const currentLeaderId =
+        ranking.length > 0
+            ? ranking[0].id
+            : "";
+
     if (
         allowLeaderSound &&
         hasScores &&
-        previousLeader !== "" &&
-        currentLeader !==
-            previousLeader
+        previousLeaderId !== "" &&
+        currentLeaderId !==
+            previousLeaderId
     ) {
 
         playSound(
@@ -531,8 +1082,8 @@ function renderRanking(
 
     if (hasScores) {
 
-        previousLeader =
-            currentLeader;
+        previousLeaderId =
+            currentLeaderId;
     }
 
     let html = "";
@@ -545,7 +1096,9 @@ function renderRanking(
 
             let medal = "";
 
-            if (position === 0) {
+            if (
+                position === 0
+            ) {
 
                 medal = "🥇";
 
@@ -562,19 +1115,24 @@ function renderRanking(
                 medal = "🥉";
             }
 
-            html += "<li>";
+            html += `
+                <li>
 
-            html +=
-                medal +
-                " " +
-                escapeHtml(
-                    team.name
-                ) +
-                " - " +
-                team.score +
-                " punten";
+                    <span class="rank-medal">
+                        ${medal}
+                    </span>
 
-            html += "</li>";
+                    <span class="rank-name">
+                        ${escapeHtml(team.name)}
+                    </span>
+
+                    <strong class="rank-score">
+                        ${team.score} punten
+                    </strong>
+
+                </li>
+            `;
+
         }
     );
 
@@ -583,7 +1141,7 @@ function renderRanking(
 }
 
 // ==========================================
-// WINNAAR-GELUID
+// WINNAARSGELUID
 // ==========================================
 
 function playWinnerSound() {
@@ -614,61 +1172,41 @@ function exportCSV() {
 
     const rows = [];
 
-    const header = [
-        "Team"
-    ];
+    rows.push([
 
-    rounds.forEach(round => {
+        "Team",
 
-        header.push(
-            round.name
-        );
-    });
+        ...rounds.map(
+            round =>
+                round.name
+        ),
 
-    header.push(
         "Totaal"
-    );
 
-    rows.push(
-        header
-    );
+    ]);
 
-    for (
-        let teamIndex = 0;
-        teamIndex < TEAMS;
-        teamIndex++
-    ) {
+    teams.forEach(team => {
 
-        const row = [];
+        rows.push([
 
-        row.push(
-            getTeamName(
-                teamIndex
+            team.name,
+
+            ...rounds.map(
+                round =>
+                    Number(
+                        round.scores[
+                            team.id
+                        ]
+                    ) || 0
+            ),
+
+            totalForTeam(
+                team.id
             )
-        );
 
-        rounds.forEach(
-            round => {
+        ]);
 
-                row.push(
-                    round.scores[
-                        teamIndex
-                    ]
-                );
-
-            }
-        );
-
-        row.push(
-            total(
-                teamIndex
-            )
-        );
-
-        rows.push(
-            row
-        );
-    }
+    });
 
     const csv =
         rows
@@ -676,16 +1214,7 @@ function exportCSV() {
                 row =>
                     row
                         .map(
-                            value =>
-                                '"' +
-                                String(
-                                    value
-                                )
-                                    .replace(
-                                        /"/g,
-                                        '""'
-                                    ) +
-                                '"'
+                            csvValue
                         )
                         .join(";")
             )
@@ -737,6 +1266,52 @@ function exportCSV() {
 }
 
 // ==========================================
+// CSV VEILIG MAKEN
+// ==========================================
+
+function csvValue(value) {
+
+    return (
+        '"' +
+        String(value ?? "")
+            .replace(
+                /"/g,
+                '""'
+            ) +
+        '"'
+    );
+}
+
+// ==========================================
+// HTML VEILIG MAKEN
+// ==========================================
+
+function escapeHtml(value) {
+
+    return String(value)
+        .replace(
+            /&/g,
+            "&amp;"
+        )
+        .replace(
+            /</g,
+            "&lt;"
+        )
+        .replace(
+            />/g,
+            "&gt;"
+        )
+        .replace(
+            /"/g,
+            "&quot;"
+        )
+        .replace(
+            /'/g,
+            "&#039;"
+        );
+}
+
+// ==========================================
 // QUIZ RESETTEN
 // ==========================================
 
@@ -744,51 +1319,137 @@ function resetQuiz() {
 
     const confirmed =
         confirm(
-            "Wil je alle rondes en scores wissen?"
+            "Wil je de volledige quiz resetten? Alle teams, rondes en scores worden gewist."
         );
 
     if (!confirmed) {
         return;
     }
 
+    teams =
+        DEFAULT_TEAMS.map(
+            team => ({
+
+                id:
+                    createId(),
+
+                name:
+                    team.name
+
+            })
+        );
+
     rounds = [];
 
-    previousLeader = "";
+    previousLeaderId = "";
+
+    quizTitle = "";
+
+    localStorage.removeItem(
+        "quizTeams"
+    );
 
     localStorage.removeItem(
         "quizRounds"
     );
 
-    render();
+    localStorage.removeItem(
+        "quizTitle"
+    );
+
+    const titleInput =
+        document.getElementById(
+            "quizTitle"
+        );
+
+    if (titleInput) {
+
+        titleInput.value = "";
+    }
+
+    saveData();
+
+    renderEverything();
 }
 
 // ==========================================
-// KNOPPEN EN INVOERVELDEN KOPPELEN
+// ALLES TONEN
 // ==========================================
 
-const addRoundButton =
-    document.getElementById(
-        "addRoundButton"
-    );
+function renderEverything() {
 
-if (addRoundButton) {
+    renderTeams();
 
-    addRoundButton
-        .addEventListener(
+    renderScoreboard();
+
+    renderRanking(false);
+}
+
+// ==========================================
+// BEDIENING KOPPELEN
+// ==========================================
+
+function attachEventListeners() {
+
+    const addTeamButton =
+        document.getElementById(
+            "addTeamButton"
+        );
+
+    const addRoundButton =
+        document.getElementById(
+            "addRoundButton"
+        );
+
+    const roundNameInput =
+        document.getElementById(
+            "roundName"
+        );
+
+    const titleInput =
+        document.getElementById(
+            "quizTitle"
+        );
+
+    const darkModeButton =
+        document.getElementById(
+            "darkModeButton"
+        );
+
+    const exportButton =
+        document.getElementById(
+            "exportButton"
+        );
+
+    const winnerButton =
+        document.getElementById(
+            "winnerButton"
+        );
+
+    const resetButton =
+        document.getElementById(
+            "resetButton"
+        );
+
+    if (addTeamButton) {
+
+        addTeamButton.addEventListener(
+            "click",
+            addTeam
+        );
+    }
+
+    if (addRoundButton) {
+
+        addRoundButton.addEventListener(
             "click",
             addRound
         );
-}
+    }
 
-const roundNameInput =
-    document.getElementById(
-        "roundName"
-    );
+    if (roundNameInput) {
 
-if (roundNameInput) {
-
-    roundNameInput
-        .addEventListener(
+        roundNameInput.addEventListener(
             "keydown",
             event => {
 
@@ -801,33 +1462,56 @@ if (roundNameInput) {
                 }
             }
         );
-}
+    }
 
-// Teamnamen live bijwerken.
+    if (titleInput) {
 
-for (
-    let teamIndex = 0;
-    teamIndex < TEAMS;
-    teamIndex++
-) {
+        titleInput.value =
+            quizTitle;
 
-    const teamInput =
-        document.getElementById(
-            "team" +
-            teamIndex
+        titleInput.addEventListener(
+            "input",
+            event => {
+
+                quizTitle =
+                    event.target.value;
+
+                saveData();
+
+            }
         );
+    }
 
-    if (teamInput) {
+    if (darkModeButton) {
 
-        teamInput
-            .addEventListener(
-                "input",
-                () => {
+        darkModeButton.addEventListener(
+            "click",
+            toggleDarkMode
+        );
+    }
 
-                    render();
+    if (exportButton) {
 
-                }
-            );
+        exportButton.addEventListener(
+            "click",
+            exportCSV
+        );
+    }
+
+    if (winnerButton) {
+
+        winnerButton.addEventListener(
+            "click",
+            playWinnerSound
+        );
+    }
+
+    if (resetButton) {
+
+        resetButton.addEventListener(
+            "click",
+            resetQuiz
+        );
     }
 }
 
@@ -835,4 +1519,8 @@ for (
 // APP STARTEN
 // ==========================================
 
-render();
+loadData();
+
+attachEventListeners();
+
+renderEverything();
