@@ -1,8 +1,49 @@
 const TEAMS = 5;
 
-const scoreSound = new Audio("sounds/score.mp3");
-const failSound = new Audio("sounds/fail.mp3");
-const fanfareSound = new Audio("sounds/fanfare.mp3");
+const audioContext =
+new (
+    window.AudioContext ||
+    window.webkitAudioContext
+)();
+
+function playBeep(
+    frequency,
+    duration
+){
+
+    const oscillator =
+    audioContext.createOscillator();
+
+    const gainNode =
+    audioContext.createGain();
+
+    oscillator.connect(
+        gainNode
+    );
+
+    gainNode.connect(
+        audioContext.destination
+    );
+
+    oscillator.frequency.value =
+    frequency;
+
+    oscillator.type =
+    "sine";
+
+    oscillator.start();
+
+    gainNode.gain.setValueAtTime(
+        0.15,
+        audioContext.currentTime
+    );
+
+    oscillator.stop(
+        audioContext.currentTime +
+        duration
+    );
+}
+
 
 let previousLeader = "";
 
