@@ -1,7 +1,18 @@
 "use strict";
 const STORAGE_KEY="quizScorebordV3",DEFAULT_TEAMS=["Team A","Team B","Team C","Team D"],MAX_HISTORY=30;
 const sounds={score:new Audio("sounds/score.mp3"),fail:new Audio("sounds/fail.mp3"),leader:new Audio("sounds/leader.mp3"),winner:new Audio("sounds/winner.mp3")},tetris: new Audio("sounds/tetris.mp3")
-;
+,function stopAllSounds() {
+
+    Object.values(sounds).forEach(sound => {
+
+        sound.pause();
+
+        sound.currentTime = 0;
+
+    });
+
+}
+
 Object.values(sounds).forEach(s=>s.preload="auto");
 const E={quizTitle:document.getElementById("quizTitle"),presentationTitle:document.getElementById("presentationTitle"),roundName:document.getElementById("roundName"),addRoundButton:document.getElementById("addRoundButton"),addTeamButton:document.getElementById("addTeamButton"),undoButton:document.getElementById("undoButton"),presentationButton:document.getElementById("presentationButton"),exitPresentationButton:document.getElementById("exitPresentationButton"),backupButton:document.getElementById("backupButton"),restoreButton:document.getElementById("restoreButton"),restoreInput:document.getElementById("restoreInput"),winnerButton:document.getElementById("winnerButton"),resetButton:document.getElementById("resetButton"),scoreboard:document.getElementById("scoreboard"),ranking:document.getElementById("ranking")};
 function id(p){return `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`}
