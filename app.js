@@ -72,4 +72,12 @@ document.getElementById("tetrisButton")
 
 document.getElementById("stopSoundButton")
     .addEventListener("click", stopAllSounds);
+document.getElementById("tetrisButton")
+    .addEventListener("click", () => {
+        play(sounds.tetris);
+    });
+
+document.getElementById("stopSoundButton")
+    .addEventListener("click", stopAllSounds);
+
 render();
