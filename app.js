@@ -23,7 +23,25 @@ let state=load(),history=[],previousLeaderId="";
 function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}
 function snapshot(){history.push(JSON.stringify(state));if(history.length>MAX_HISTORY)history.shift();E.undoButton.disabled=!history.length}
 function undo(){if(!history.length)return;state=normalize(JSON.parse(history.pop()));previousLeaderId=leaderId(true);save();render()}
-function play(s){s.pause();s.currentTime=0;s.play().catch(()=>{})}
+function stopAllSounds() {
+
+    Object.values(sounds).forEach(sound => {
+        sound.pause();
+        sound.currentTime = 0;
+    });
+
+}
+
+function play(sound) {
+
+    stopAllSounds();
+
+    sound.play().catch(error => {
+        console.log("Geluid kon niet starten:", error);
+    });
+
+}
+
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"})[c])}
 function score(r,t){return Number(r.scores[t])||0}
 function total(t){return state.rounds.reduce((n,r)=>n+score(r,t),0)}
