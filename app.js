@@ -47,4 +47,11 @@ function presentation(off=false){const on=off?false:!document.body.classList.con
 function backup(){const payload={app:"Quiz Scorebord",exportedAt:new Date().toISOString(),data:state};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=`quiz-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url)}
 async function restore(file){try{const p=JSON.parse(await file.text()),x=normalize(p.data||p);if(!confirm("Deze back-up herstellen? De huidige quiz wordt vervangen."))return;snapshot();state=x;previousLeaderId=leaderId(true);save();render();alert("Back-up hersteld.")}catch{alert("Ongeldig back-upbestand.")}finally{E.restoreInput.value=""}}
 E.addTeamButton.onclick=addTeam;E.addRoundButton.onclick=addRound;E.roundName.onkeydown=e=>{if(e.key==="Enter")addRound()};E.quizTitle.oninput=e=>{state.title=e.target.value;E.presentationTitle.textContent=state.title||"Quiz Scorebord";save()};E.undoButton.onclick=undo;E.presentationButton.onclick=()=>presentation(false);E.exitPresentationButton.onclick=()=>presentation(true);E.backupButton.onclick=backup;E.restoreButton.onclick=()=>E.restoreInput.click();E.restoreInput.onchange=e=>{if(e.target.files?.[0])restore(e.target.files[0])};E.winnerButton.onclick=()=>play(sounds.winner);E.resetButton.onclick=()=>{if(!confirm("De volledige quiz resetten?"))return;snapshot();state=fresh();previousLeaderId="";save();render()};document.onkeydown=e=>{if(e.key==="Escape"&&document.body.classList.contains("presentation-mode"))presentation(true)};
+document.getElementById("tetrisButton")
+    .addEventListener("click", () => {
+        play(sounds.tetris);
+    });
+
+document.getElementById("stopSoundButton")
+    .addEventListener("click", stopAllSounds);
 render();
