@@ -481,9 +481,11 @@ function checkLeaderChange(scoreAudio) {
 
     previousLeaderId = currentLeader;
 
-    if (changed) {
-        playLeaderAfterScore(scoreAudio);
-    }
+    if (!changed) return;
+
+    // Speel het leidergeluid onmiddellijk af.
+    play(sounds.leader);
+}
 }
 
 // ==========================================
