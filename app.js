@@ -1,12 +1,12 @@
+
 "use strict";
 
 // ==========================================
-// QUIZ SCOREBORD V5
+// QUIZ SCOREBORD V4 - HERSTELVERSIE
 // ==========================================
 
 const STORAGE_KEY = "quizScorebordV3";
 const MAX_HISTORY = 40;
-
 const DEFAULT_TEAMS = [
     "Team A",
     "Team B",
@@ -20,37 +20,28 @@ const $ = id => document.getElementById(id);
 // HULPFUNCTIES
 // ==========================================
 
-function createId() {
-    return (
-        Date.now().toString(36) +
-        "-" +
-        Math.random().toString(36).slice(2, 10)
-    );
+function createId(prefix) {
+    return prefix + "-" +
+        Date.now().toString(36) + "-" +
+        Math.random().toString(36).slice(2, 9);
 }
 
 function escapeHTML(value) {
-    return String(value).replace(
-        /[&<>"']/g,
-        character => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[character]
-    );
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
 }
-
-// ==========================================
-// QUIZGEGEVENS
-// ==========================================
 
 function fresh() {
     return {
-        version: 5,
+        version: 4,
         title: "Quiz Scorebord",
         teams: DEFAULT_TEAMS.map(name => ({
-            id: createId(),
+            id: createId("team"),
             name
         })),
         rounds: []
@@ -68,7 +59,7 @@ function normalize(data) {
     }
 
     const teams = data.teams.map(team => ({
-        id: String(team.id || createId()),
+        id: String(team.id || createId("team")),
         name: String(team.name ?? "Team")
     }));
 
@@ -76,35 +67,22 @@ function normalize(data) {
         const scores = {};
 
         teams.forEach(team => {
-            const value = Number(
-                round.scores?.[team.id]
-            );
-
-            scores[team.id] =
-                Number.isFinite(value) ? value : 0;
+            const value = Number(round.scores?.[team.id]);
+            scores[team.id] = Number.isFinite(value)
+                ? value
+                : 0;
         });
 
-        const questions = (
-            Array.isArray(round.questions)
-                ? round.questions
-                : []
-        ).map(question => ({
-            id: String(question.id || createId()),
-            text: String(question.text ?? ""),
-            answer: String(question.answer ?? "")
-        }));
-
         return {
-            id: String(round.id || createId()),
+            id: String(round.id || createId("round")),
             name: String(round.name || "Ronde"),
             locked: Boolean(round.locked),
-            scores,
-            questions
+            scores
         };
     });
 
     return {
-        version: 5,
+        version: 4,
         title: String(data.title ?? "Quiz Scorebord"),
         teams,
         rounds
@@ -114,25 +92,15 @@ function normalize(data) {
 function load() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
-
-        return saved
-            ? normalize(JSON.parse(saved))
-            : fresh();
+        return saved ? normalize(JSON.parse(saved)) : fresh();
     } catch (error) {
-        console.error(
-            "Quizgegevens konden niet geladen worden:",
-            error
-        );
-
+        console.error("Laden mislukt:", error);
         return fresh();
     }
 }
 
 let state = load();
 let history = [];
-
-let selectedRoundId = state.rounds[0]?.id || "";
-let questionIndex = 0;
 
 // ==========================================
 // GELUIDEN
@@ -150,32 +118,31 @@ Object.values(sounds).forEach(audio => {
     audio.preload = "auto";
 });
 
-let audioGeneration = 0;
 let leaderTimer = null;
-let pendingLeaderAudio = null;
-let pendingLeaderHandler = null;
+let pendingAudio = null;
+let pendingHandler = null;
+let audioGeneration = 0;
 
-function clearLeaderPlayback() {
+function clearPendingLeader() {
     if (leaderTimer !== null) {
         clearTimeout(leaderTimer);
         leaderTimer = null;
     }
 
-    if (pendingLeaderAudio && pendingLeaderHandler) {
-        pendingLeaderAudio.removeEventListener(
+    if (pendingAudio && pendingHandler) {
+        pendingAudio.removeEventListener(
             "ended",
-            pendingLeaderHandler
+            pendingHandler
         );
     }
 
-    pendingLeaderAudio = null;
-    pendingLeaderHandler = null;
+    pendingAudio = null;
+    pendingHandler = null;
 }
 
 function stopAllSounds() {
     audioGeneration++;
-
-    clearLeaderPlayback();
+    clearPendingLeader();
 
     Object.values(sounds).forEach(audio => {
         audio.pause();
@@ -183,10 +150,7 @@ function stopAllSounds() {
         try {
             audio.currentTime = 0;
         } catch (error) {
-            console.warn(
-                "Geluid kon niet gereset worden:",
-                error
-            );
+            console.warn("Geluid resetten mislukt:", error);
         }
     });
 }
@@ -195,61 +159,45 @@ function playSound(name) {
     stopAllSounds();
 
     const audio = sounds[name];
-
-    if (!audio) {
-        return audioGeneration;
-    }
+    if (!audio) return audioGeneration;
 
     audio.play().catch(error => {
-        console.warn(
-            "Geluid kon niet starten:",
-            name,
-            error
-        );
+        console.warn("Geluid kon niet starten:", name, error);
     });
 
     return audioGeneration;
 }
 
-function playScoreAndLeader(scoreSound, leaderChanged) {
-    const generation = playSound(scoreSound);
+function playScoreAndLeader(name, leaderChanged) {
+    const generation = playSound(name);
 
-    if (!leaderChanged) {
-        return;
-    }
+    if (!leaderChanged) return;
 
-    const audio = sounds[scoreSound];
+    const audio = sounds[name];
     let finished = false;
 
     function finish() {
-        if (finished) {
-            return;
-        }
-
+        if (finished) return;
         finished = true;
 
-        clearLeaderPlayback();
+        clearPendingLeader();
 
         if (generation === audioGeneration) {
             playSound("leader");
         }
     }
 
-    pendingLeaderAudio = audio;
-    pendingLeaderHandler = finish;
+    pendingAudio = audio;
+    pendingHandler = finish;
 
-    audio.addEventListener(
-        "ended",
-        finish,
-        { once: true }
-    );
+    audio.addEventListener("ended", finish, { once: true });
 
-    // Reserve als het scoregeluid niet eindigt.
+    // Fallback voor een scoregeluid dat niet eindigt.
     leaderTimer = setTimeout(finish, 3500);
 }
 
 // ==========================================
-// OPSLAG EN GESCHIEDENIS
+// OPSLAG EN ONGEDAAN MAKEN
 // ==========================================
 
 function save() {
@@ -259,11 +207,12 @@ function save() {
             JSON.stringify(state)
         );
     } catch (error) {
-        console.error(
-            "Opslaan mislukt:",
-            error
-        );
+        console.error("Opslaan mislukt:", error);
     }
+}
+
+function updateUndoButton() {
+    $("undoButton").disabled = history.length === 0;
 }
 
 function snapshot() {
@@ -276,48 +225,27 @@ function snapshot() {
     updateUndoButton();
 }
 
-function updateUndoButton() {
-    $("undoButton").disabled = history.length === 0;
-}
-
 function mutate(action) {
     snapshot();
-
     action();
-
     save();
     render();
 }
 
 function undo() {
-    if (!history.length) {
-        return;
-    }
+    if (!history.length) return;
 
     stopAllSounds();
 
-    state = normalize(
-        JSON.parse(history.pop())
-    );
-
+    state = normalize(JSON.parse(history.pop()));
     previousLeaderId = leaderId();
-
-    if (
-        !state.rounds.some(
-            round => round.id === selectedRoundId
-        )
-    ) {
-        selectedRoundId = state.rounds[0]?.id || "";
-    }
-
-    questionIndex = 0;
 
     save();
     render();
 }
 
 // ==========================================
-// SCORES EN KLASSEMENT
+// SCORE EN KLASSEMENT
 // ==========================================
 
 function total(teamId) {
@@ -335,21 +263,15 @@ function ranked() {
             points: total(team.id),
             index
         }))
-        .sort(
-            (a, b) =>
-                b.points - a.points ||
-                a.index - b.index
+        .sort((a, b) =>
+            b.points - a.points || a.index - b.index
         );
 }
 
 function leaderId() {
     const ranking = ranked();
 
-    if (!ranking.length) {
-        return "";
-    }
-
-    if (ranking[0].points === 0) {
+    if (!ranking.length || ranking[0].points === 0) {
         return "";
     }
 
@@ -378,6 +300,11 @@ function changeScore(roundId, teamId, value) {
         return;
     }
 
+    if (String(value).trim() === "") {
+        renderBoard();
+        return;
+    }
+
     const newScore = Number(value);
 
     if (
@@ -388,12 +315,9 @@ function changeScore(roundId, teamId, value) {
         return;
     }
 
-    const oldScore =
-        Number(round.scores[teamId]) || 0;
+    const oldScore = Number(round.scores[teamId]) || 0;
 
-    if (newScore === oldScore) {
-        return;
-    }
+    if (newScore === oldScore) return;
 
     snapshot();
 
@@ -426,7 +350,7 @@ function changeScore(roundId, teamId, value) {
 function addTeam() {
     mutate(() => {
         const team = {
-            id: createId(),
+            id: createId("team"),
             name: "Team " + (state.teams.length + 1)
         };
 
@@ -450,9 +374,7 @@ function removeTeam(teamId) {
         item => item.id === teamId
     );
 
-    if (!team) {
-        return;
-    }
+    if (!team) return;
 
     if (!confirm(`Team "${team.name}" verwijderen?`)) {
         return;
@@ -490,18 +412,12 @@ function addRound() {
             scores[team.id] = 0;
         });
 
-        const round = {
-            id: createId(),
+        state.rounds.push({
+            id: createId("round"),
             name,
             locked: false,
-            scores,
-            questions: []
-        };
-
-        state.rounds.push(round);
-
-        selectedRoundId = round.id;
-        questionIndex = 0;
+            scores
+        });
     });
 
     $("roundName").value = "";
@@ -512,9 +428,7 @@ function removeRound(roundId) {
         item => item.id === roundId
     );
 
-    if (!round) {
-        return;
-    }
+    if (!round) return;
 
     if (!confirm(`Ronde "${round.name}" verwijderen?`)) {
         return;
@@ -525,11 +439,6 @@ function removeRound(roundId) {
             item => item.id !== roundId
         );
 
-        if (selectedRoundId === roundId) {
-            selectedRoundId = state.rounds[0]?.id || "";
-            questionIndex = 0;
-        }
-
         previousLeaderId = leaderId();
     });
 }
@@ -539,9 +448,7 @@ function toggleRoundLock(roundId) {
         item => item.id === roundId
     );
 
-    if (!round) {
-        return;
-    }
+    if (!round) return;
 
     mutate(() => {
         round.locked = !round.locked;
@@ -549,7 +456,7 @@ function toggleRoundLock(roundId) {
 }
 
 // ==========================================
-// SCOREBORD WEERGEVEN
+// SCOREBORD
 // ==========================================
 
 function renderBoard() {
@@ -557,10 +464,10 @@ function renderBoard() {
 
     if (!state.rounds.length) {
         host.innerHTML = `
-            <p>
-                Nog geen rondes toegevoegd.
-                Voeg hierboven je eerste ronde toe.
-            </p>
+            <div class="empty-state">
+                <strong>Nog geen rondes toegevoegd.</strong>
+                <p>Voeg hierboven je eerste ronde toe.</p>
+            </div>
         `;
         return;
     }
@@ -575,44 +482,38 @@ function renderBoard() {
     state.rounds.forEach(round => {
         html += `
             <th>
-                <div class="round-head">
+                <div class="round-title round-head">
                     <span>${escapeHTML(round.name)}</span>
 
-                    <button
-                        type="button"
-                        class="small"
-                        data-lock="${round.id}"
-                        title="Vergrendelen of ontgrendelen"
-                    >
-                        ${round.locked ? "🔒" : "🔓"}
-                    </button>
+                    <div class="round-actions">
+                        <button
+                            type="button"
+                            class="icon-button small"
+                            data-lock="${round.id}"
+                            title="Ronde vergrendelen of ontgrendelen"
+                        >${round.locked ? "🔒" : "🔓"}</button>
 
-                    <button
-                        type="button"
-                        class="small"
-                        data-remove-round="${round.id}"
-                        title="Ronde verwijderen"
-                    >
-                        ×
-                    </button>
+                        <button
+                            type="button"
+                            class="icon-button small"
+                            data-remove-round="${round.id}"
+                            title="Ronde verwijderen"
+                        >×</button>
+                    </div>
                 </div>
             </th>
         `;
     });
 
-    html += `
-                    <th>Totaal</th>
-                </tr>
-            </thead>
-            <tbody>
-    `;
+    html += "<th>Totaal</th></tr></thead><tbody>";
 
     state.teams.forEach(team => {
         html += `
             <tr>
-                <td class="sticky-team">
-                    <div class="team-control">
+                <td class="sticky-team team-cell">
+                    <div class="team-controls team-control">
                         <input
+                            class="team-name-input"
                             data-name="${team.id}"
                             aria-label="Teamnaam"
                             value="${escapeHTML(team.name)}"
@@ -620,45 +521,40 @@ function renderBoard() {
 
                         <button
                             type="button"
-                            class="small"
+                            class="icon-button delete-team small"
                             data-remove-team="${team.id}"
                             title="Team verwijderen"
-                        >
-                            🗑
-                        </button>
+                        >🗑</button>
                     </div>
                 </td>
         `;
 
         state.rounds.forEach(round => {
-            const disabled = round.locked
-                ? "disabled"
-                : "";
+            const disabled = round.locked ? "disabled" : "";
 
             html += `
                 <td class="score-cell ${
-                    round.locked ? "locked" : ""
+                    round.locked ? "locked-column locked" : ""
                 }">
                     <input
                         class="score-input"
                         type="number"
                         step="1"
+                        inputmode="numeric"
                         data-score="${round.id}"
                         data-team="${team.id}"
                         value="${round.scores[team.id]}"
                         ${disabled}
                     >
 
-                    <div class="score-actions">
+                    <div class="score-buttons score-actions">
                         <button
                             type="button"
                             data-adjust="${round.id}"
                             data-team="${team.id}"
                             data-amount="1"
                             ${disabled}
-                        >
-                            +1
-                        </button>
+                        >+1</button>
 
                         <button
                             type="button"
@@ -666,35 +562,30 @@ function renderBoard() {
                             data-team="${team.id}"
                             data-amount="5"
                             ${disabled}
-                        >
-                            +5
-                        </button>
+                        >+5</button>
 
                         <button
                             type="button"
+                            class="minus"
                             data-adjust="${round.id}"
                             data-team="${team.id}"
                             data-amount="-1"
                             ${disabled}
-                        >
-                            −1
-                        </button>
+                        >−1</button>
                     </div>
                 </td>
             `;
         });
 
         html += `
-                <td class="total">
+                <td class="total-cell total">
                     ${total(team.id)}
                 </td>
             </tr>
         `;
     });
 
-    html += "</tbody></table>";
-
-    host.innerHTML = html;
+    host.innerHTML = html + "</tbody></table>";
 
     // Teamnamen wijzigen
 
@@ -710,35 +601,28 @@ function renderBoard() {
                 item => item.id === input.dataset.name
             );
 
-            if (!team) {
-                return;
-            }
+            if (!team) return;
 
             team.name = input.value;
-
             save();
             renderRanking();
         });
 
         input.addEventListener("change", () => {
-            if (input.value === originalName) {
-                return;
-            }
+            if (input.value === originalName) return;
 
-            const previousState = JSON.parse(
+            const oldState = JSON.parse(
                 JSON.stringify(state)
             );
 
-            const previousTeam = previousState.teams.find(
+            const oldTeam = oldState.teams.find(
                 item => item.id === input.dataset.name
             );
 
-            if (previousTeam) {
-                previousTeam.name = originalName;
+            if (oldTeam) {
+                oldTeam.name = originalName;
 
-                history.push(
-                    JSON.stringify(previousState)
-                );
+                history.push(JSON.stringify(oldState));
 
                 if (history.length > MAX_HISTORY) {
                     history.shift();
@@ -771,22 +655,16 @@ function renderBoard() {
                 item => item.id === button.dataset.adjust
             );
 
-            if (!round) {
-                return;
-            }
+            if (!round) return;
 
             const teamId = button.dataset.team;
-
-            const currentScore =
-                Number(round.scores[teamId]) || 0;
-
-            const amount =
-                Number(button.dataset.amount);
+            const current = Number(round.scores[teamId]) || 0;
+            const amount = Number(button.dataset.amount);
 
             changeScore(
                 round.id,
                 teamId,
-                currentScore + amount
+                current + amount
             );
         });
     });
@@ -824,210 +702,230 @@ function renderRanking() {
     let previousScore = null;
     let place = 0;
 
-    $("ranking").innerHTML = ranked().map(
-        (team, index) => {
-            if (team.points !== previousScore) {
-                place = index + 1;
-            }
-
-            previousScore = team.points;
-
-            const medals = {
-                1: "🥇",
-                2: "🥈",
-                3: "🥉"
-            };
-
-            const medal =
-                medals[place] || place + ".";
-
-            return `
-                <li class="place-${place}">
-                    <span>${medal}</span>
-
-                    <span class="name">
-                        ${escapeHTML(team.name)}
-                    </span>
-
-                    <strong>
-                        ${team.points} punten
-                    </strong>
-                </li>
-            `;
+    $("ranking").innerHTML = ranked().map((team, index) => {
+        if (team.points !== previousScore) {
+            place = index + 1;
         }
-    ).join("");
+
+        previousScore = team.points;
+
+        const medals = {
+            1: "🥇",
+            2: "🥈",
+            3: "🥉"
+        };
+
+        const medal = medals[place] || place + ".";
+
+        return `
+            <li class="place-${place}">
+                <span class="medal">${medal}</span>
+                <span class="rank-name name">
+                    ${escapeHTML(team.name)}
+                </span>
+                <strong>${team.points} punten</strong>
+            </li>
+        `;
+    }).join("");
 }
 
 // ==========================================
-// QUIZVRAGEN
+// ALGEMENE WEERGAVE
 // ==========================================
 
-function currentRound() {
-    return state.rounds.find(
-        round => round.id === selectedRoundId
+function render() {
+    $("quizTitle").value = state.title;
+
+    $("presentationTitle").textContent =
+        state.title || "Quiz Scorebord";
+
+    updateUndoButton();
+    renderBoard();
+    renderRanking();
+}
+
+// ==========================================
+// PRESENTATIEMODUS
+// ==========================================
+
+function presentation(turnOn) {
+    document.body.classList.toggle(
+        "presentation-mode",
+        turnOn
     );
+
+    if (turnOn) {
+        if (document.documentElement.requestFullscreen) {
+            const result =
+                document.documentElement.requestFullscreen();
+
+            result?.catch?.(() => {});
+        }
+    } else if (document.fullscreenElement) {
+        if (document.exitFullscreen) {
+            const result = document.exitFullscreen();
+
+            result?.catch?.(() => {});
+        }
+    }
 }
 
-function addQuestion() {
-    const round = currentRound();
+// ==========================================
+// BACK-UP MAKEN
+// ==========================================
 
-    if (!round) {
-        return;
-    }
+function backup() {
+    const payload = {
+        app: "Quiz Scorebord",
+        exportedAt: new Date().toISOString(),
+        data: state
+    };
 
-    mutate(() => {
-        round.questions.push({
-            id: createId(),
-            text: "",
-            answer: ""
-        });
+    const blob = new Blob(
+        [JSON.stringify(payload, null, 2)],
+        { type: "application/json" }
+    );
 
-        questionIndex = round.questions.length - 1;
-    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download =
+        "quiz-backup-" +
+        new Date().toISOString().slice(0, 10) +
+        ".json";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function removeQuestion() {
-    const round = currentRound();
+// ==========================================
+// BACK-UP HERSTELLEN
+// ==========================================
 
-    if (!round || !round.questions.length) {
-        return;
-    }
-
-    if (!confirm("Deze quizvraag verwijderen?")) {
-        return;
-    }
-
-    mutate(() => {
-        round.questions.splice(questionIndex, 1);
-
-        questionIndex = Math.max(
-            0,
-            questionIndex - 1
+async function restore(file) {
+    try {
+        const payload = JSON.parse(await file.text());
+        const restored = normalize(
+            payload.data || payload
         );
-    });
+
+        if (!confirm(
+            "De huidige quiz vervangen door deze back-up?"
+        )) {
+            return;
+        }
+
+        snapshot();
+        stopAllSounds();
+
+        state = restored;
+        previousLeaderId = leaderId();
+
+        save();
+        render();
+
+        alert("Back-up succesvol hersteld.");
+    } catch (error) {
+        console.error(error);
+        alert("Ongeldig back-upbestand.");
+    } finally {
+        $("restoreInput").value = "";
+    }
 }
 
-function renderQuestions() {
+// ==========================================
+// KNOPPEN KOPPELEN
+// ==========================================
+
+$("addTeamButton").addEventListener("click", addTeam);
+$("addRoundButton").addEventListener("click", addRound);
+
+$("roundName").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        addRound();
+    }
+});
+
+$("quizTitle").addEventListener("input", event => {
+    state.title = event.target.value;
+
+    $("presentationTitle").textContent =
+        state.title || "Quiz Scorebord";
+
+    save();
+});
+
+$("undoButton").addEventListener("click", undo);
+
+$("presentationButton").addEventListener(
+    "click",
+    () => presentation(true)
+);
+
+$("exitPresentationButton").addEventListener(
+    "click",
+    () => presentation(false)
+);
+
+$("winnerButton").addEventListener(
+    "click",
+    () => playSound("winner")
+);
+
+$("tetrisButton").addEventListener(
+    "click",
+    () => playSound("tetris")
+);
+
+$("stopSoundButton").addEventListener(
+    "click",
+    stopAllSounds
+);
+
+$("backupButton").addEventListener("click", backup);
+
+$("restoreButton").addEventListener("click", () => {
+    $("restoreInput").click();
+});
+
+$("restoreInput").addEventListener("change", event => {
+    const file = event.target.files?.[0];
+
+    if (file) {
+        restore(file);
+    }
+});
+
+$("resetButton").addEventListener("click", () => {
+    if (!confirm("De volledige quiz resetten?")) {
+        return;
+    }
+
+    snapshot();
+    stopAllSounds();
+
+    state = fresh();
+    previousLeaderId = "";
+
+    save();
+    render();
+});
+
+document.addEventListener("keydown", event => {
     if (
-        !state.rounds.some(
-            round => round.id === selectedRoundId
-        )
+        event.key === "Escape" &&
+        document.body.classList.contains("presentation-mode")
     ) {
-        selectedRoundId = state.rounds[0]?.id || "";
+        presentation(false);
     }
-
-    const select = $("questionRound");
-
-    select.innerHTML = state.rounds.map(
-        round => `
-            <option value="${round.id}">
-                ${escapeHTML(round.name)}
-            </option>
-        `
-    ).join("");
-
-    select.value = selectedRoundId;
-
-    const round = currentRound();
-    const host = $("questionEditor");
-
-    $("addQuestionButton").disabled = !round;
-
-    if (!round) {
-        host.innerHTML = `
-            <p>
-                Voeg eerst een ronde toe om vragen te maken.
-            </p>
-        `;
-
-        questionIndex = 0;
-    } else if (!round.questions.length) {
-        host.innerHTML = `
-            <p>
-                Deze ronde heeft nog geen vragen.
-                Klik op ➕ Vraag.
-            </p>
-        `;
-
-        questionIndex = 0;
-    } else {
-        questionIndex = Math.max(
-            0,
-            Math.min(
-                questionIndex,
-                round.questions.length - 1
-            )
-        );
-
-        const question = round.questions[questionIndex];
-
-        host.innerHTML = `
-            <label for="questionText">
-                Vraag
-            </label>
-
-            <textarea
-                id="questionText"
-                rows="5"
-                placeholder="Schrijf hier je quizvraag"
-            >${escapeHTML(question.text)}</textarea>
-
-            <label for="questionAnswer">
-                Antwoord
-            </label>
-
-            <textarea
-                id="questionAnswer"
-                rows="3"
-                placeholder="Schrijf hier het juiste antwoord"
-            >${escapeHTML(question.answer)}</textarea>
-
-            <div class="question-actions">
-                <button
-                    id="deleteQuestionButton"
-                    class="danger"
-                    type="button"
-                >
-                    🗑 Vraag verwijderen
-                </button>
-            </div>
-        `;
-
-        $("questionText").addEventListener(
-            "input",
-            event => {
-                question.text = event.target.value;
-                save();
-            }
-        );
-
-        $("questionAnswer").addEventListener(
-            "input",
-            event => {
-                question.answer = event.target.value;
-                save();
-            }
-        );
-
-        $("deleteQuestionButton").addEventListener(
-            "click",
-            removeQuestion
-        );
-    }
-
-    const count = round?.questions.length || 0;
-
-    $("questionCounter").textContent = count
-        ? `${questionIndex + 1} / ${count}`
-        : "0 / 0";
-
-    $("previousQuestionButton").disabled =
-        !count || questionIndex === 0;
-
-    $("nextQuestionButton").disabled =
-        !count || questionIndex >= count - 1;
-}
+});
 
 // ==========================================
-// ALLES WEERGEVEN
+// APP STARTEN
 // ==========================================
+
+render();
