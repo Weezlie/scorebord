@@ -1,6 +1,6 @@
+
 <!DOCTYPE html>
 <html lang="nl">
-
 <head>
     <meta charset="UTF-8">
 
@@ -9,39 +9,22 @@
         content="width=device-width, initial-scale=1, viewport-fit=cover"
     >
 
-    <meta
-        name="theme-color"
-        content="#0f172a"
-    >
+    <meta name="theme-color" content="#0f172a">
 
-    <meta
-        name="apple-mobile-web-app-capable"
-        content="yes"
-    >
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Quiz Scorebord">
 
-    <meta
-        name="apple-mobile-web-app-title"
-        content="Quiz Scorebord"
-    >
+    <title>Quiz Scorebord V5</title>
 
-    <title>Quiz Scorebord V4</title>
-
-    <link
-        rel="manifest"
-        href="manifest.json"
-    >
-
-    <link
-        rel="stylesheet"
-        href="styles.css?v=5"
-    >
+    <link rel="manifest" href="manifest.json">
+    styles.css?v=5
 </head>
 
 <body>
 
     <!-- HOOFDBALK -->
 
-    <header class="topbar no-presentation">
+    <header class="topbar controls">
 
         <div>
             <p class="eyebrow">QUIZMASTER</p>
@@ -55,112 +38,82 @@
             >
         </div>
 
-        <div class="toolbar">
+        <nav class="toolbar" aria-label="Quizbediening">
 
-            <button
-                id="undoButton"
-                type="button"
-                disabled
-            >
+            <button id="undoButton" type="button" disabled>
                 ↩️ Ongedaan maken
             </button>
 
-            <button
-                id="presentationButton"
-                type="button"
-            >
+            <button id="presentationButton" type="button">
                 📺 Presentatie
             </button>
 
-            <button
-                id="backupButton"
-                type="button"
-            >
+            <button id="backupButton" type="button">
                 💾 Back-up
             </button>
 
-            <button
-                id="restoreButton"
-                type="button"
-            >
+            <button id="restoreButton" type="button">
                 📂 Herstellen
             </button>
 
-            <button
-                id="winnerButton"
-                class="winner"
-                type="button"
-            >
+            <button id="winnerButton" class="gold" type="button">
                 🏆 Winnaar!
             </button>
 
-            <button
-                id="tetrisButton"
-                type="button"
-            >
+            <button id="tetrisButton" type="button">
                 🎮 Tetris
             </button>
 
-            <button
-                id="stopSoundButton"
-                class="stop-sound"
-                type="button"
-            >
+            <button id="stopSoundButton" type="button">
                 ⏹️ Stop geluid
             </button>
 
-            <button
-                id="resetButton"
-                class="danger"
-                type="button"
-            >
+            <button id="resetButton" class="danger" type="button">
                 🗑 Reset
             </button>
 
             <input
                 id="restoreInput"
                 type="file"
-                accept="application/json,.json"
+                accept=".json,application/json"
                 hidden
             >
 
-        </div>
+        </nav>
     </header>
 
 
     <!-- PRESENTATIEMODUS -->
 
-    <div class="presentation-header presentation-only">
+    <div class="presentation-header">
 
         <h1 id="presentationTitle">
             Quiz Scorebord
         </h1>
 
-        <button
-            id="exitPresentationButton"
-            type="button"
-        >
+        <button id="exitPresentationButton" type="button">
             ✕ Sluiten
         </button>
 
     </div>
 
 
+    <!-- HOOFDINHOUD -->
+
     <main>
 
-        <!-- NIEUWE RONDE -->
+        <!-- NIEUWE RONDE TOEVOEGEN -->
 
-        <section class="card round-card no-presentation">
+        <section class="card controls round-add">
 
             <div>
                 <h2>Nieuwe ronde</h2>
-
                 <p>
                     Voeg een ronde toe en vul daarna de punten in.
                 </p>
             </div>
 
-            <div class="round-form">
+            <div class="inline">
 
                 <input
                     id="roundName"
@@ -170,55 +123,127 @@
                     aria-label="Naam nieuwe ronde"
                 >
 
-                <button
-                    id="addRoundButton"
-                    type="button"
-                >
+                <button id="addRoundButton" type="button">
                     ➕ Ronde toevoegen
                 </button>
 
             </div>
+
         </section>
 
 
-        <!-- SCOREBORD -->
+        <!-- SCORETABEL LINKS EN QUIZVRAGEN RECHTS -->
 
-        <section class="card no-presentation">
+        <div class="work-layout">
 
-            <div class="section-heading">
+            <!-- SCOREBORD -->
 
-                <div>
-                    <h2>Scores</h2>
+            <section class="card scores-card controls">
 
+                <div class="section-head">
+
+                    <div>
+                        <h2>Scores</h2>
+                        <p>
+                            Wijzig de teamnamen rechtstreeks naast de scores.
+                        </p>
+                    </div>
+
+                    <button id="addTeamButton" type="button">
+                        ➕ Team toevoegen
+                    </button>
+
+                </div>
+
+                <div
+                    id="scoreboard"
+                    class="table-wrap"
+                    aria-label="Scoretabel"
+                >
+                    <p>Het scorebord wordt geladen...</p>
+                </div>
+
+            </section>
+
+
+            <!-- QUIZVRAGEN -->
+
+            <section class="card questions-card controls">
+
+                <div class="section-head">
+
+                    <h2>Quizvragen</h2>
+
+                    <button id="addQuestionButton" type="button">
+                        ➕ Vraag
+                    </button>
+
+                </div>
+
+                <!-- RONDE SELECTEREN -->
+
+                <label for="questionRound">
+                    Ronde kiezen
+                </label>
+
+                <select
+                    id="questionRound"
+                    aria-label="Selecteer de ronde voor de quizvragen"
+                >
+                </select>
+
+
+                <!-- VRAGEN EN ANTWOORDEN -->
+
+                <div
+                    id="questionEditor"
+                    class="question-editor"
+                >
                     <p>
-                        Wijzig de teamnaam rechtstreeks naast de scores.
+                        Selecteer een ronde om vragen toe te voegen.
                     </p>
                 </div>
 
-                <button
-                    id="addTeamButton"
-                    type="button"
-                >
-                    ➕ Team toevoegen
-                </button>
 
-            </div>
+                <!-- NAVIGATIE TUSSEN VRAGEN -->
 
-            <div
-                id="scoreboard"
-                class="table-wrap"
-                aria-live="polite"
-            >
-            </div>
+                <div class="question-navigation">
 
-        </section>
+                    <button
+                        id="previousQuestionButton"
+                        type="button"
+                        disabled
+                    >
+                        ◀ Vorige
+                    </button>
+
+                    <span
+                        id="questionCounter"
+                        aria-live="polite"
+                    >
+                        0 / 0
+                    </span>
+
+                    <button
+                        id="nextQuestionButton"
+                        type="button"
+                        disabled
+                    >
+                        Volgende ▶
+                    </button>
+
+                </div>
+
+            </section>
+
+        </div>
 
 
         <!-- KLASSEMENT -->
 
         <section class="card ranking-card">
 
-            <h2 class="no-presentation">
+            <h2 class="controls">
                 🏆 Klassement
             </h2>
 
@@ -234,9 +259,9 @@
     </main>
 
 
-    <!-- JAVASCRIPT ALS LAATSTE LADEN -->
+    <!-- JAVASCRIPT -->
 
-    <script src="app.js?v=5"></script>
+    app.js?v=5script>
 
 </body>
 </html>
